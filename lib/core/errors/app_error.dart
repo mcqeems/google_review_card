@@ -8,6 +8,10 @@ enum AppErrorType {
   linkNotFound,
   networkUnavailable,
   exportFailed,
+  authInvalidCredentials,
+  authEmailTaken,
+  authUnauthorized,
+  backendUnavailable,
   unknown,
 }
 
@@ -32,6 +36,7 @@ class AppException implements Exception {
       type == AppErrorType.timeout ||
       type == AppErrorType.shortUrlUnresolvable ||
       type == AppErrorType.networkUnavailable ||
+      type == AppErrorType.backendUnavailable ||
       type == AppErrorType.unknown;
 
   String get fullMessage =>

@@ -1,0 +1,317 @@
+import 'package:material_ui/material_ui.dart';
+import '../../../core/errors/app_error.dart';
+import '../../../core/theme/theme_controller.dart';
+import '../../../core/widgets/app_snackbar.dart';
+import '../../../core/widgets/error_banner.dart';
+import '../state/auth_controller.dart';
+
+enum _AuthMode { login, register }
+
+class AuthScreen extends StatefulWidget {
+  const AuthScreen({
+    super.key,
+    required this.authController,
+    required this.themeController,
+  });
+
+  final AuthController authController;
+  final ThemeController themeController;
+
+  @override
+  State<AuthScreen> createState() => _AuthScreenState();
+}
+
+class _AuthScreenState extends State<AuthScreen> {
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+
+  _AuthMode _mode = _AuthMode.login;
+  bool _obscurePassword = true;
+  bool _isSubmitting = false;
+  AppException? _error;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    FocusScope.of(context).unfocus();
+    if (!_formKey.currentState!.validate()) {
+      AppSnackbar.error(context, 'Periksa kembali data akun yang diisi.');
+      return;
+    }
+
+    setState(() {
+      _isSubmitting = true;
+      _error = null;
+    });
+
+    try {
+      if (_mode == _AuthMode.register) {
+        final user = await widget.authController.signUp(
+          name: _nameController.text.trim(),
+          email: _emailController.text.trim(),
+          password: _passwordController.text,
+        );
+        if (!mounted) return;
+        AppSnackbar.success(
+          context,
+          'Akun berhasil dibuat! Selamat datang, ${user.name}.',
+        );
+      } else {
+        final user = await widget.authController.signIn(
+          email: _emailController.text.trim(),
+          password: _passwordController.text,
+        );
+        if (!mounted) return;
+        AppSnackbar.success(context, 'Berhasil masuk sebagai ${user.name}.');
+      }
+    } on AppException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isSubmitting = false;
+        _error = e;
+      });
+      AppSnackbar.error(context, e.title);
+    } catch (_) {
+      if (!mounted) return;
+      const fallback = AppException(
+        type: AppErrorType.unknown,
+        title: 'Autentikasi gagal',
+        message: 'Tidak dapat memproses permintaan akun saat ini.',
+        recoveryHint: 'Silakan coba lagi.',
+      );
+      setState(() {
+        _isSubmitting = false;
+        _error = fallback;
+      });
+      AppSnackbar.error(context, fallback.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = widget.themeController.isCurrentlyDark(context);
+    final isRegister = _mode == _AuthMode.register;
+
+    return Scaffold(
+      appBar: AppBar(
+        actions: [
+          IconButton(
+            tooltip: isDark ? 'Ganti ke tema terang' : 'Ganti ke tema gelap',
+            onPressed: () async {
+              final next = await widget.themeController.toggle(context);
+              if (!context.mounted) return;
+              AppSnackbar.info(
+                context,
+                next == ThemeMode.dark
+                    ? 'Tema gelap diaktifkan'
+                    : 'Tema terang diaktifkan',
+              );
+            },
+            icon: Icon(
+              isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 68,
+                      height: 68,
+                      decoration: BoxDecoration(
+                        color: scheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Icon(
+                        Icons.qr_code_2_rounded,
+                        size: 38,
+                        color: scheme.onPrimaryContainer,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'ReviewCard',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.5,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    isRegister
+                        ? 'Buat akun untuk menyimpan dan menyinkronkan kartu QR bisnis kamu.'
+                        : 'Masuk untuk mengakses kartu QR Google Review kamu.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  SegmentedButton<_AuthMode>(
+                    key: const ValueKey('auth_mode_toggle'),
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(
+                        value: _AuthMode.login,
+                        label: Text('Masuk'),
+                        icon: Icon(Icons.login_rounded, size: 18),
+                      ),
+                      ButtonSegment(
+                        value: _AuthMode.register,
+                        label: Text('Daftar'),
+                        icon: Icon(Icons.person_add_alt_1_rounded, size: 18),
+                      ),
+                    ],
+                    selected: {_mode},
+                    onSelectionChanged: _isSubmitting
+                        ? null
+                        : (selection) {
+                            setState(() {
+                              _mode = selection.first;
+                              _error = null;
+                            });
+                          },
+                  ),
+                  const SizedBox(height: 20),
+                  if (isRegister) ...[
+                    TextFormField(
+                      key: const ValueKey('auth_name_input'),
+                      controller: _nameController,
+                      enabled: !_isSubmitting,
+                      textCapitalization: TextCapitalization.words,
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(
+                        labelText: 'Nama Lengkap',
+                        hintText: 'Contoh: Budi Santoso',
+                        prefixIcon: Icon(Icons.person_outline_rounded),
+                      ),
+                      validator: (value) {
+                        if (!isRegister) return null;
+                        if (value == null || value.trim().length < 2) {
+                          return 'Nama minimal 2 karakter.';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+                  TextFormField(
+                    key: const ValueKey('auth_email_input'),
+                    controller: _emailController,
+                    enabled: !_isSubmitting,
+                    keyboardType: TextInputType.emailAddress,
+                    autocorrect: false,
+                    textInputAction: TextInputAction.next,
+                    decoration: const InputDecoration(
+                      labelText: 'Email',
+                      hintText: 'nama@bisnis.com',
+                      prefixIcon: Icon(Icons.mail_outline_rounded),
+                    ),
+                    validator: (value) {
+                      final trimmed = value?.trim() ?? '';
+                      if (trimmed.isEmpty || !trimmed.contains('@')) {
+                        return 'Masukkan alamat email yang valid.';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    key: const ValueKey('auth_password_input'),
+                    controller: _passwordController,
+                    enabled: !_isSubmitting,
+                    obscureText: _obscurePassword,
+                    textInputAction: TextInputAction.done,
+                    onFieldSubmitted: (_) {
+                      if (!_isSubmitting) _submit();
+                    },
+                    decoration: InputDecoration(
+                      labelText: 'Password',
+                      hintText: isRegister ? 'Minimal 8 karakter' : '••••••••',
+                      prefixIcon: const Icon(Icons.lock_outline_rounded),
+                      suffixIcon: IconButton(
+                        tooltip: _obscurePassword
+                            ? 'Tampilkan password'
+                            : 'Sembunyikan password',
+                        onPressed: () => setState(
+                          () => _obscurePassword = !_obscurePassword,
+                        ),
+                        icon: Icon(
+                          _obscurePassword
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                        ),
+                      ),
+                    ),
+                    validator: (value) {
+                      if (value == null || value.isEmpty) {
+                        return 'Password wajib diisi.';
+                      }
+                      if (isRegister && value.length < 8) {
+                        return 'Password minimal 8 karakter.';
+                      }
+                      return null;
+                    },
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: 16),
+                    ErrorBanner(
+                      error: _error!,
+                      onRetry: _isSubmitting ? null : _submit,
+                    ),
+                  ],
+                  const SizedBox(height: 22),
+                  FilledButton(
+                    key: const ValueKey('auth_submit_button'),
+                    onPressed: _isSubmitting ? null : _submit,
+                    child: _isSubmitting
+                        ? Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.2,
+                                  color: scheme.onPrimary,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Text(
+                                isRegister ? 'Mendaftarkan...' : 'Masuk...',
+                              ),
+                            ],
+                          )
+                        : Text(isRegister ? 'Daftar & Masuk' : 'Masuk'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

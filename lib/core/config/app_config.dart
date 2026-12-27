@@ -2,12 +2,19 @@
 /// or `--dart-define-from-file=.env`.
 ///
 /// Temporary placeholder defaults are intentionally non-functional so real
-/// Kutt requests fail cleanly until you configure your self-hosted Kutt server.
+/// API requests fail cleanly until you configure your backend & Kutt servers.
 final class AppConfig {
   const AppConfig._();
 
+  static const String backendBaseUrlPlaceholder =
+      'http://YOUR_BACKEND_HOST:3000';
   static const String kuttBaseUrlPlaceholder = 'https://YOUR_KUTT_DOMAIN_HERE';
   static const String kuttApiKeyPlaceholder = 'YOUR_KUTT_API_KEY_HERE';
+
+  static const String backendBaseUrl = String.fromEnvironment(
+    'BACKEND_BASE_URL',
+    defaultValue: backendBaseUrlPlaceholder,
+  );
 
   static const String kuttBaseUrl = String.fromEnvironment(
     'KUTT_BASE_URL',
@@ -23,6 +30,9 @@ final class AppConfig {
     'PRODUCTMATE_BASE_URL',
     defaultValue: 'https://productmate.com',
   );
+
+  static String get normalizedBackendBaseUrl =>
+      backendBaseUrl.trim().replaceFirst(RegExp(r'/+$'), '');
 
   static String get normalizedKuttBaseUrl =>
       kuttBaseUrl.trim().replaceFirst(RegExp(r'/+$'), '');
@@ -41,11 +51,20 @@ final class AppConfig {
         .replaceFirst(RegExp(r'/+$'), '');
   }
 
+  static bool get isBackendUsingPlaceholder =>
+      normalizedBackendBaseUrl.isEmpty ||
+      normalizedBackendBaseUrl == backendBaseUrlPlaceholder;
+
   static bool get isKuttUsingPlaceholder =>
       normalizedKuttBaseUrl.isEmpty ||
       normalizedKuttBaseUrl == kuttBaseUrlPlaceholder ||
       kuttApiKey.trim().isEmpty ||
       kuttApiKey.trim() == kuttApiKeyPlaceholder;
+
+  static Uri backendEndpoint(String path) {
+    final cleanPath = path.startsWith('/') ? path : '/$path';
+    return Uri.parse('$normalizedBackendBaseUrl$cleanPath');
+  }
 
   static Uri productmateEndpoint() =>
       Uri.parse('$normalizedProductmateBaseUrl/api/v1/google-review-link');
