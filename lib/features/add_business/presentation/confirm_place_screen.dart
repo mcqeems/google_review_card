@@ -316,11 +316,13 @@ class _ConfirmPlaceScreenState extends State<ConfirmPlaceScreen> {
                 controller: _slugController,
                 enabled: !_isSubmitting,
                 autocorrect: false,
+                onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
-                  prefixText: '${AppConfig.kuttHostLabel}/',
+                  prefixIcon: const Icon(Icons.short_text_rounded),
                   hintText: suggestedSlug,
+                  helperMaxLines: 2,
                   helperText:
-                      'Kosongkan untuk slug acak. Gunakan huruf, angka, "-" atau "_".',
+                      'Pratinjau: ${AppConfig.kuttHostLabel}/${_slugController.text.trim().isEmpty ? suggestedSlug : _slugController.text.trim()} (kosongkan untuk acak)',
                 ),
                 validator: (value) {
                   final trimmed = value?.trim() ?? '';

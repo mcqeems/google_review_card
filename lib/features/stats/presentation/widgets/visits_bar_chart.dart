@@ -132,6 +132,7 @@ class VisitsBarChart extends StatelessWidget {
 
         return SingleChildScrollView(
           scrollDirection: Axis.horizontal,
+          reverse: true,
           child: content,
         );
       },

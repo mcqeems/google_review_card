@@ -187,47 +187,50 @@ class _StatsScreenState extends State<StatsScreen> {
                 (activePeriod.browsers.isNotEmpty ||
                     activePeriod.operatingSystems.isNotEmpty)) ...[
               const SizedBox(height: 14),
-              Card(
-                color: scheme.surfaceContainerLow,
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Ringkasan Perangkat (${_selectedRange.label})',
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
+              SizedBox(
+                width: double.infinity,
+                child: Card(
+                  color: scheme.surfaceContainerLow,
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Ringkasan Perangkat (${_selectedRange.label})',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          ...activePeriod.operatingSystems.take(3).map(
-                                (item) => Chip(
-                                  visualDensity: VisualDensity.compact,
-                                  avatar: const Icon(
-                                    Icons.devices_outlined,
-                                    size: 16,
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            ...activePeriod.operatingSystems.take(3).map(
+                                  (item) => Chip(
+                                    visualDensity: VisualDensity.compact,
+                                    avatar: const Icon(
+                                      Icons.devices_outlined,
+                                      size: 16,
+                                    ),
+                                    label: Text('${item.name}: ${item.value}'),
                                   ),
-                                  label: Text('${item.name}: ${item.value}'),
                                 ),
-                              ),
-                          ...activePeriod.browsers.take(3).map(
-                                (item) => Chip(
-                                  visualDensity: VisualDensity.compact,
-                                  avatar: const Icon(
-                                    Icons.public_rounded,
-                                    size: 16,
+                            ...activePeriod.browsers.take(3).map(
+                                  (item) => Chip(
+                                    visualDensity: VisualDensity.compact,
+                                    avatar: const Icon(
+                                      Icons.public_rounded,
+                                      size: 16,
+                                    ),
+                                    label: Text('${item.name}: ${item.value}'),
                                   ),
-                                  label: Text('${item.name}: ${item.value}'),
                                 ),
-                              ),
-                        ],
-                      ),
-                    ],
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

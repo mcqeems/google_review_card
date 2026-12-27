@@ -201,11 +201,11 @@ class _CardPreviewScreenState extends State<CardPreviewScreen> {
               segments: const [
                 ButtonSegment(
                   value: CardExportMode.separateFiles,
-                  label: Text('2 File (Depan & Belakang)'),
+                  label: Text('2 File Terpisah'),
                 ),
                 ButtonSegment(
                   value: CardExportMode.combinedSheet,
-                  label: Text('1 Lembar Gabungan'),
+                  label: Text('1 Lembar Cetak'),
                 ),
               ],
               selected: {_exportMode},
