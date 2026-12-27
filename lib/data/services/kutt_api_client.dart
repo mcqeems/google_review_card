@@ -173,7 +173,7 @@ class KuttApiClient {
           message:
               'KUTT_BASE_URL dan KUTT_API_KEY masih menggunakan nilai sementara.',
           recoveryHint:
-              'Isi env.json dengan domain & API key Kutt Anda lalu jalankan ulang aplikasi.',
+              'Isi file .env dengan domain & API key Kutt Anda lalu jalankan ulang aplikasi.',
         );
       }
       throw const AppException(
@@ -198,7 +198,7 @@ class KuttApiClient {
         title: 'API key Kutt tidak valid (${response.statusCode})',
         message: 'Server Kutt menolak akses dengan API key yang terpasang.',
         recoveryHint:
-            'Periksa kembali KUTT_API_KEY di env.json pada pengaturan akun Kutt Anda.',
+            'Periksa kembali KUTT_API_KEY di file .env pada pengaturan akun Kutt Anda.',
         statusCode: response.statusCode,
       );
     }

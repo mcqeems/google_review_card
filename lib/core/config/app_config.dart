@@ -1,5 +1,5 @@
 /// Compile-time application configuration loaded via `--dart-define`
-/// or `--dart-define-from-file=env.json`.
+/// or `--dart-define-from-file=.env`.
 ///
 /// Temporary placeholder defaults are intentionally non-functional so real
 /// Kutt requests fail cleanly until you configure your self-hosted Kutt server.
