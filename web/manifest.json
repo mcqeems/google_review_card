@@ -1,11 +1,11 @@
 {
-    "name": "google_review_card",
-    "short_name": "google_review_card",
+    "name": "ReviewCard",
+    "short_name": "ReviewCard",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#FFFFFF",
+    "theme_color": "#1A73E8",
+    "description": "ReviewCard — Kartu QR Google Review",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
