@@ -138,6 +138,32 @@ class KuttApiClient {
     throw _mapKuttError(response);
   }
 
+  /// Fetches a single link by UUID from Kutt v2 (`GET /api/v2/links/:id/stats`),
+  /// which returns all sanitized `Link` fields alongside visit statistics.
+  Future<KuttLinkResponse> fetchLinkById(String id) async {
+    final response = await _send(
+      () => _client.get(
+        AppConfig.kuttEndpoint('/api/v2/links/$id/stats'),
+        headers: _headers,
+      ),
+    );
+
+    if (response.statusCode == 200) {
+      final map = _decodeJsonMap(response.body);
+      final parsed = KuttLinkResponse.fromJson(map);
+      if (parsed.id.isEmpty || parsed.link.isEmpty) {
+        throw const AppException(
+          type: AppErrorType.unknown,
+          title: 'Respons Kutt tidak lengkap',
+          message: 'Data short link dari Kutt tidak lengkap.',
+        );
+      }
+      return parsed;
+    }
+
+    throw _mapKuttError(response);
+  }
+
   Future<CardStats> fetchStats(String id) async {
     final response = await _send(
       () => _client.get(

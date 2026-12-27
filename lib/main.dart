@@ -15,11 +15,8 @@ Future<void> main() async {
   await initializeDateFormatting('id_ID', null);
 
   final themeController = ThemeController();
-  final cardsController = CardsController();
-  await Future.wait([
-    themeController.load(),
-    cardsController.loadCards(),
-  ]);
+  final cardsController = CardsController(tokenProvider: () => null);
+  await themeController.load();
 
   runApp(
     ReviewCardApp(
