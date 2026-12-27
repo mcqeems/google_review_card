@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
 import 'core/widgets/app_snackbar.dart';
+import 'data/models/review_card.dart';
+import 'features/add_business/presentation/add_business_screen.dart';
 import 'features/cards/state/cards_controller.dart';
 import 'features/home/presentation/home_screen.dart';
 
@@ -35,6 +37,20 @@ class ReviewCardApp extends StatelessWidget {
   final ThemeController themeController;
   final CardsController cardsController;
 
+  void _openAddBusiness(BuildContext context) {
+    final navigator = Navigator.of(context);
+    navigator.push(
+      MaterialPageRoute<void>(
+        builder: (_) => AddBusinessScreen(
+          cardsController: cardsController,
+          onCardCreated: (ReviewCard card) {
+            navigator.popUntil((route) => route.isFirst);
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -50,10 +66,7 @@ class ReviewCardApp extends StatelessWidget {
             builder: (navContext) => HomeScreen(
               cardsController: cardsController,
               themeController: themeController,
-              onCreateCard: () => AppSnackbar.info(
-                navContext,
-                'Alur tambah bisnis sedang disiapkan.',
-              ),
+              onCreateCard: () => _openAddBusiness(navContext),
               onOpenCard: (card) => AppSnackbar.info(
                 navContext,
                 'Membuka detail ${card.businessName}.',
