@@ -5,6 +5,7 @@ import 'core/theme/theme_controller.dart';
 import 'core/widgets/app_snackbar.dart';
 import 'data/models/review_card.dart';
 import 'features/add_business/presentation/add_business_screen.dart';
+import 'features/card_detail/presentation/card_detail_screen.dart';
 import 'features/cards/state/cards_controller.dart';
 import 'features/home/presentation/home_screen.dart';
 
@@ -44,9 +45,41 @@ class ReviewCardApp extends StatelessWidget {
         builder: (_) => AddBusinessScreen(
           cardsController: cardsController,
           onCardCreated: (ReviewCard card) {
-            navigator.popUntil((route) => route.isFirst);
+            navigator.pushAndRemoveUntil(
+              MaterialPageRoute<void>(
+                builder: (detailContext) => _buildDetailScreen(
+                  detailContext,
+                  card,
+                ),
+              ),
+              (route) => route.isFirst,
+            );
           },
         ),
+      ),
+    );
+  }
+
+  void _openCardDetail(BuildContext context, ReviewCard card) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (detailContext) => _buildDetailScreen(detailContext, card),
+      ),
+    );
+  }
+
+  Widget _buildDetailScreen(BuildContext context, ReviewCard card) {
+    return CardDetailScreen(
+      cardsController: cardsController,
+      kuttId: card.kuttId,
+      initialCard: card,
+      onOpenPreview: (selected) => AppSnackbar.info(
+        context,
+        'Pratinjau kartu ${selected.businessName} akan hadir di fase berikutnya.',
+      ),
+      onOpenStats: (selected) => AppSnackbar.info(
+        context,
+        'Statistik ${selected.businessName} akan hadir di fase berikutnya.',
       ),
     );
   }
@@ -67,10 +100,7 @@ class ReviewCardApp extends StatelessWidget {
               cardsController: cardsController,
               themeController: themeController,
               onCreateCard: () => _openAddBusiness(navContext),
-              onOpenCard: (card) => AppSnackbar.info(
-                navContext,
-                'Membuka detail ${card.businessName}.',
-              ),
+              onOpenCard: (card) => _openCardDetail(navContext, card),
             ),
           ),
         );
