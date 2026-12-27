@@ -2,12 +2,13 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
-import 'core/widgets/app_snackbar.dart';
 import 'data/models/review_card.dart';
 import 'features/add_business/presentation/add_business_screen.dart';
 import 'features/card_detail/presentation/card_detail_screen.dart';
+import 'features/card_preview/presentation/card_preview_screen.dart';
 import 'features/cards/state/cards_controller.dart';
 import 'features/home/presentation/home_screen.dart';
+import 'features/stats/presentation/stats_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -73,14 +74,23 @@ class ReviewCardApp extends StatelessWidget {
       cardsController: cardsController,
       kuttId: card.kuttId,
       initialCard: card,
-      onOpenPreview: (selected) => AppSnackbar.info(
-        context,
-        'Pratinjau kartu ${selected.businessName} akan hadir di fase berikutnya.',
-      ),
-      onOpenStats: (selected) => AppSnackbar.info(
-        context,
-        'Statistik ${selected.businessName} akan hadir di fase berikutnya.',
-      ),
+      onOpenPreview: (selected) {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => CardPreviewScreen(card: selected),
+          ),
+        );
+      },
+      onOpenStats: (selected) {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => StatsScreen(
+              cardsController: cardsController,
+              card: selected,
+            ),
+          ),
+        );
+      },
     );
   }
 
