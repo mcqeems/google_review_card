@@ -1,5 +1,6 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../../../core/errors/app_error.dart';
 import '../../../core/widgets/app_snackbar.dart';
 import '../../../core/widgets/error_banner.dart';
@@ -163,8 +164,9 @@ class _StatsScreenState extends State<StatsScreen> {
             if (_error != null) ...[
               ErrorBanner(
                 error: _error!,
-                onRetry:
-                    _isLoading ? null : () => _loadStats(showSuccessToast: true),
+                onRetry: _isLoading
+                    ? null
+                    : () => _loadStats(showSuccessToast: true),
               ),
               const SizedBox(height: 16),
             ],
@@ -207,7 +209,9 @@ class _StatsScreenState extends State<StatsScreen> {
                           spacing: 8,
                           runSpacing: 8,
                           children: [
-                            ...activePeriod.operatingSystems.take(3).map(
+                            ...activePeriod.operatingSystems
+                                .take(3)
+                                .map(
                                   (item) => Chip(
                                     visualDensity: VisualDensity.compact,
                                     avatar: const Icon(
@@ -217,7 +221,9 @@ class _StatsScreenState extends State<StatsScreen> {
                                     label: Text('${item.name}: ${item.value}'),
                                   ),
                                 ),
-                            ...activePeriod.browsers.take(3).map(
+                            ...activePeriod.browsers
+                                .take(3)
+                                .map(
                                   (item) => Chip(
                                     visualDensity: VisualDensity.compact,
                                     avatar: const Icon(
@@ -235,13 +241,6 @@ class _StatsScreenState extends State<StatsScreen> {
                 ),
               ),
             ],
-            const SizedBox(height: 12),
-            Text(
-              'Data ditarik dari GET /api/v2/links/${widget.card.kuttId}/stats di Kutt.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
             const SizedBox(height: 18),
             FilledButton.icon(
               key: const ValueKey('refresh_stats_button'),
