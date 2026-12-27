@@ -6,7 +6,7 @@
 //   for browser click-through E2E verification before real Kutt credentials are supplied.
 //
 // Usage:
-//   dart run tool/e2e_harness/server.dart --port=4111 --api-key=e2e-test-kutt-key
+//   dart run tool/e2e_harness/server.dart --port=4111 --api-key=e2e-test-kutt-key --kutt-delay-ms=0
 
 import 'dart:convert';
 import 'dart:io';
@@ -92,12 +92,16 @@ class _StoredLink {
 Future<void> main(List<String> args) async {
   var port = 4111;
   var expectedApiKey = 'e2e-test-kutt-key';
+  var kuttDelayMs = 0;
 
   for (final arg in args) {
     if (arg.startsWith('--port=')) {
       port = int.tryParse(arg.substring('--port='.length)) ?? port;
     } else if (arg.startsWith('--api-key=')) {
       expectedApiKey = arg.substring('--api-key='.length);
+    } else if (arg.startsWith('--kutt-delay-ms=')) {
+      kuttDelayMs =
+          int.tryParse(arg.substring('--kutt-delay-ms='.length)) ?? kuttDelayMs;
     }
   }
 
@@ -235,6 +239,9 @@ Future<void> main(List<String> args) async {
               'error': 'Link could not be found.',
             });
             continue;
+          }
+          if (kuttDelayMs > 0) {
+            await Future<void>.delayed(Duration(milliseconds: kuttDelayMs));
           }
           await _writeJson(
             request.response,
