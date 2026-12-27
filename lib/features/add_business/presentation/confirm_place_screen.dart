@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import '../../../core/config/app_config.dart';
 import '../../../core/errors/app_error.dart';
 import '../../../core/utils/maps_url_parser.dart';
@@ -247,7 +248,7 @@ class _ConfirmPlaceScreenState extends State<ConfirmPlaceScreen> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Status verifikasi: ${widget.place.verification}. Pastikan halaman ulasan yang terbuka sesuai dengan bisnis kamu sebelum lanjut.',
+                        '${widget.place.verification.isNotEmpty ? "Pastikan halaman ulasan yang terbuka sesuai dengan bisnis kamu sebelum lanjut." : ""}. ',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: isDark
                               ? const Color(0xFFFDE68A)
@@ -364,8 +365,9 @@ class _ConfirmPlaceScreenState extends State<ConfirmPlaceScreen> {
               const SizedBox(height: 10),
               OutlinedButton(
                 key: const ValueKey('reject_place_button'),
-                onPressed:
-                    _isSubmitting ? null : () => Navigator.of(context).pop(),
+                onPressed: _isSubmitting
+                    ? null
+                    : () => Navigator.of(context).pop(),
                 child: const Text('Bukan, Ulangi'),
               ),
             ],

@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../../../core/errors/app_error.dart';
 import '../../../core/theme/theme_controller.dart';
 import '../../../core/widgets/app_snackbar.dart';
@@ -157,8 +158,9 @@ class HomeScreen extends StatelessWidget {
                 icon: const Icon(Icons.refresh_rounded),
               ),
               IconButton(
-                tooltip:
-                    isDark ? 'Ganti ke tema terang' : 'Ganti ke tema gelap',
+                tooltip: isDark
+                    ? 'Ganti ke tema terang'
+                    : 'Ganti ke tema gelap',
                 onPressed: () async {
                   final nextMode = await themeController.toggle(context);
                   if (!context.mounted) return;
@@ -282,10 +284,7 @@ class HomeScreen extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 2,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
                   color: scheme.primaryContainer,
                   borderRadius: BorderRadius.circular(999),
@@ -324,10 +323,12 @@ class _SequentialHydrationView extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final progress = hydration.progress;
-    final percentText =
-        progress != null ? '${(progress * 100).round()}%' : null;
+    final percentText = progress != null
+        ? '${(progress * 100).round()}%'
+        : null;
 
-    final title = hydration.phase == HydrationPhase.hydratingKutt &&
+    final title =
+        hydration.phase == HydrationPhase.hydratingKutt &&
             hydration.totalSteps > 0
         ? 'Memuat kartu ${hydration.currentStep} dari ${hydration.totalSteps}'
         : 'Mengambil daftar kartu...';
@@ -361,11 +362,7 @@ class _SequentialHydrationView extends StatelessWidget {
                           color: scheme.primary,
                         ),
                       )
-                    : Icon(
-                        Icons.sync_rounded,
-                        size: 28,
-                        color: scheme.primary,
-                      ),
+                    : Icon(Icons.sync_rounded, size: 28, color: scheme.primary),
               ),
               const SizedBox(height: 22),
               Text(
@@ -433,8 +430,10 @@ class _ReviewCardTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final createdLabel =
-        DateFormat('d MMM yyyy', 'id_ID').format(card.createdAt.toLocal());
+    final createdLabel = DateFormat(
+      'd MMM yyyy',
+      'id_ID',
+    ).format(card.createdAt.toLocal());
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -582,10 +581,7 @@ class _EmptyCardsView extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: const Color(0xFFF59E0B),
                           shape: BoxShape.circle,
-                          border: Border.all(
-                            color: scheme.surface,
-                            width: 2,
-                          ),
+                          border: Border.all(color: scheme.surface, width: 2),
                         ),
                         child: const Icon(
                           Icons.star_rounded,
@@ -607,7 +603,7 @@ class _EmptyCardsView extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                'Tempel link Google Maps bisnis Anda untuk membuat kartu QR ulasan Google yang tersinkron di akun Anda.',
+                'Tempel link Google Maps bisnis Anda untuk membuat kartu QR Google Review',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: scheme.onSurfaceVariant,
@@ -615,30 +611,6 @@ class _EmptyCardsView extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 20),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.auto_awesome_rounded,
-                        color: scheme.primary,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          'QR dinamis via Kutt + akun cloud: akses kartu dari perangkat mana saja tanpa cetak ulang.',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                            height: 1.35,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
             ],
           ),
         ),

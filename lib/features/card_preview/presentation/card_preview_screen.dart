@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../../../core/errors/app_error.dart';
 import '../../../core/export/image_exporter.dart';
 import '../../../core/utils/maps_url_parser.dart';
@@ -189,7 +190,7 @@ class _CardPreviewScreenState extends State<CardPreviewScreen> {
             ),
             const SizedBox(height: 20),
             Text(
-              'Format Ekspor PNG (CR80 ~300 DPI)',
+              'Format Ekspor PNG',
               style: theme.textTheme.labelLarge?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
@@ -211,7 +212,8 @@ class _CardPreviewScreenState extends State<CardPreviewScreen> {
               selected: {_exportMode},
               onSelectionChanged: _isExporting
                   ? null
-                  : (selection) => setState(() => _exportMode = selection.first),
+                  : (selection) =>
+                        setState(() => _exportMode = selection.first),
             ),
           ],
         ),
