@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 /// Vector 4-color Google "G" emblem that stays sharp at 300 DPI PNG export.
@@ -9,9 +10,10 @@ class GoogleGLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(
-      size: Size.square(size),
-      painter: _GoogleGPainter(),
+    return Semantics(
+      label: 'Logo Google',
+      image: true,
+      child: CustomPaint(size: Size.square(size), painter: _GoogleGPainter()),
     );
   }
 }

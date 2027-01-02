@@ -1,7 +1,10 @@
-import 'package:intl/intl.dart';
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/errors/app_error.dart';
+import '../../../core/state/async_command.dart';
+import '../../../core/utils/app_formatters.dart';
 import '../../../core/widgets/app_snackbar.dart';
 import '../../../core/widgets/error_banner.dart';
 import '../../../data/models/card_stats.dart';
@@ -24,55 +27,49 @@ class StatsScreen extends StatefulWidget {
 }
 
 class _StatsScreenState extends State<StatsScreen> {
+  final AsyncCommand _loadCommand = AsyncCommand();
   StatsRange _selectedRange = StatsRange.week;
   CardStats? _stats;
-  bool _isLoading = true;
-  AppException? _error;
 
   @override
   void initState() {
     super.initState();
-    _loadStats(showSuccessToast: false);
+    unawaited(_loadStats(showSuccessToast: false));
+  }
+
+  @override
+  void dispose() {
+    _loadCommand.dispose();
+    super.dispose();
   }
 
   Future<void> _loadStats({required bool showSuccessToast}) async {
-    setState(() {
-      _isLoading = true;
-      _error = null;
-    });
-
-    try {
-      final latestCard =
-          widget.cardsController.findById(widget.card.kuttId) ?? widget.card;
-      final fetched = await widget.cardsController.refreshCardStats(latestCard);
-      if (!mounted) return;
-      setState(() {
-        _stats = fetched;
-        _isLoading = false;
-      });
-      if (showSuccessToast) {
-        AppSnackbar.success(context, 'Data statistik berhasil disegarkan.');
-      }
-    } on AppException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-        _error = e;
-      });
-      AppSnackbar.error(context, e.title);
-    } catch (_) {
-      if (!mounted) return;
-      const fallback = AppException(
+    final fetched = await _loadCommand.run(
+      () {
+        final latestCard =
+            widget.cardsController.findById(widget.card.kuttId) ?? widget.card;
+        return widget.cardsController.refreshCardStats(latestCard);
+      },
+      fallbackError: const AppException(
         type: AppErrorType.unknown,
         title: 'Gagal memuat statistik',
         message: 'Tidak dapat mengambil data kunjungan dari server Kutt.',
         recoveryHint: 'Periksa koneksi internet lalu tekan Segarkan Data.',
-      );
-      setState(() {
-        _isLoading = false;
-        _error = fallback;
-      });
-      AppSnackbar.error(context, fallback.message);
+      ),
+    );
+
+    if (!mounted) return;
+    if (fetched != null) {
+      setState(() => _stats = fetched);
+      if (showSuccessToast) {
+        AppSnackbar.success(context, 'Data statistik berhasil disegarkan.');
+      }
+      return;
+    }
+
+    final error = _loadCommand.error;
+    if (error != null) {
+      AppSnackbar.error(context, error.title);
     }
   }
 
@@ -85,182 +82,194 @@ class _StatsScreenState extends State<StatsScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Statistik')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '${widget.card.businessName} — ${_selectedRange.subtitle}',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
+      body: ListenableBuilder(
+        listenable: _loadCommand,
+        builder: (context, _) {
+          final isLoading = _loadCommand.isRunning;
+          final error = _loadCommand.error;
+
+          return SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  NumberFormat.decimalPattern('id_ID').format(displayTotal),
-                  key: const ValueKey('stats_total_visits'),
-                  style: theme.textTheme.displaySmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -1,
+                  '${widget.card.businessName} — ${_selectedRange.subtitle}',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
-                const SizedBox(width: 10),
-                if (activePeriod != null)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: scheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      '${activePeriod.total} pada ${_selectedRange.label.toLowerCase()}',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: scheme.onPrimaryContainer,
-                        fontWeight: FontWeight.w700,
+                const SizedBox(height: 12),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(
+                      AppFormatters.formatDecimal(displayTotal),
+                      key: const ValueKey('stats_total_visits'),
+                      style: theme.textTheme.displaySmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -1,
                       ),
                     ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 2),
-            Text(
-              'total kunjungan short link',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 18),
-            SizedBox(
-              width: double.infinity,
-              child: SegmentedButton<StatsRange>(
-                showSelectedIcon: false,
-                segments: StatsRange.values
-                    .map(
-                      (range) => ButtonSegment<StatsRange>(
-                        value: range,
-                        label: Text(
-                          range.label,
-                          style: const TextStyle(fontSize: 12),
+                    const SizedBox(width: 10),
+                    if (activePeriod != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
                         ),
-                      ),
-                    )
-                    .toList(),
-                selected: {_selectedRange},
-                onSelectionChanged: (selection) {
-                  setState(() => _selectedRange = selection.first);
-                },
-              ),
-            ),
-            const SizedBox(height: 16),
-            if (_error != null) ...[
-              ErrorBanner(
-                error: _error!,
-                onRetry: _isLoading
-                    ? null
-                    : () => _loadStats(showSuccessToast: true),
-              ),
-              const SizedBox(height: 16),
-            ],
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 18, 14, 14),
-                child: _isLoading && _stats == null
-                    ? const SizedBox(
-                        height: 192,
-                        child: Center(child: CircularProgressIndicator()),
-                      )
-                    : VisitsBarChart(
-                        range: _selectedRange,
-                        views: activePeriod?.views ?? const [],
-                        referenceTime: _stats?.updatedAt ?? DateTime.now(),
-                      ),
-              ),
-            ),
-            if (activePeriod != null &&
-                (activePeriod.browsers.isNotEmpty ||
-                    activePeriod.operatingSystems.isNotEmpty)) ...[
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                child: Card(
-                  color: scheme.surfaceContainerLow,
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Ringkasan Perangkat (${_selectedRange.label})',
-                          style: theme.textTheme.titleSmall?.copyWith(
+                        decoration: BoxDecoration(
+                          color: scheme.primaryContainer,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          '${activePeriod.total} pada ${_selectedRange.label.toLowerCase()}',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: scheme.onPrimaryContainer,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            ...activePeriod.operatingSystems
-                                .take(3)
-                                .map(
-                                  (item) => Chip(
-                                    visualDensity: VisualDensity.compact,
-                                    avatar: const Icon(
-                                      Icons.devices_outlined,
-                                      size: 16,
-                                    ),
-                                    label: Text('${item.name}: ${item.value}'),
-                                  ),
-                                ),
-                            ...activePeriod.browsers
-                                .take(3)
-                                .map(
-                                  (item) => Chip(
-                                    visualDensity: VisualDensity.compact,
-                                    avatar: const Icon(
-                                      Icons.public_rounded,
-                                      size: 16,
-                                    ),
-                                    label: Text('${item.name}: ${item.value}'),
-                                  ),
-                                ),
-                          ],
-                        ),
-                      ],
-                    ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'total kunjungan short link',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
                   ),
                 ),
-              ),
-            ],
-            const SizedBox(height: 18),
-            FilledButton.icon(
-              key: const ValueKey('refresh_stats_button'),
-              onPressed: _isLoading
-                  ? null
-                  : () => _loadStats(showSuccessToast: true),
-              icon: _isLoading
-                  ? SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.2,
-                        color: scheme.onPrimary,
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<StatsRange>(
+                    showSelectedIcon: false,
+                    segments: StatsRange.values
+                        .map(
+                          (range) => ButtonSegment<StatsRange>(
+                            value: range,
+                            label: Text(
+                              range.label,
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    selected: {_selectedRange},
+                    onSelectionChanged: (selection) {
+                      setState(() => _selectedRange = selection.first);
+                    },
+                  ),
+                ),
+                const SizedBox(height: 16),
+                if (error != null) ...[
+                  ErrorBanner(
+                    error: error,
+                    onRetry: isLoading
+                        ? null
+                        : () => _loadStats(showSuccessToast: true),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 18, 14, 14),
+                    child: isLoading && _stats == null
+                        ? const SizedBox(
+                            height: 192,
+                            child: Center(child: CircularProgressIndicator()),
+                          )
+                        : VisitsBarChart(
+                            range: _selectedRange,
+                            views: activePeriod?.views ?? const [],
+                            referenceTime: _stats?.updatedAt ?? DateTime.now(),
+                          ),
+                  ),
+                ),
+                if (activePeriod != null &&
+                    (activePeriod.browsers.isNotEmpty ||
+                        activePeriod.operatingSystems.isNotEmpty)) ...[
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    child: Card(
+                      color: scheme.surfaceContainerLow,
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Ringkasan Perangkat (${_selectedRange.label})',
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                ...activePeriod.operatingSystems
+                                    .take(3)
+                                    .map(
+                                      (item) => Chip(
+                                        visualDensity: VisualDensity.compact,
+                                        avatar: const Icon(
+                                          Icons.devices_outlined,
+                                          size: 16,
+                                        ),
+                                        label: Text(
+                                          '${item.name}: ${item.value}',
+                                        ),
+                                      ),
+                                    ),
+                                ...activePeriod.browsers
+                                    .take(3)
+                                    .map(
+                                      (item) => Chip(
+                                        visualDensity: VisualDensity.compact,
+                                        avatar: const Icon(
+                                          Icons.public_rounded,
+                                          size: 16,
+                                        ),
+                                        label: Text(
+                                          '${item.name}: ${item.value}',
+                                        ),
+                                      ),
+                                    ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
-                    )
-                  : const Icon(Icons.refresh_rounded),
-              label: Text(_isLoading ? 'Menyegarkan...' : 'Segarkan Data'),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 18),
+                FilledButton.icon(
+                  key: const ValueKey('refresh_stats_button'),
+                  onPressed: isLoading
+                      ? null
+                      : () => _loadStats(showSuccessToast: true),
+                  icon: isLoading
+                      ? SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.2,
+                            color: scheme.onPrimary,
+                          ),
+                        )
+                      : const Icon(Icons.refresh_rounded),
+                  label: Text(isLoading ? 'Menyegarkan...' : 'Segarkan Data'),
+                ),
+              ],
             ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }

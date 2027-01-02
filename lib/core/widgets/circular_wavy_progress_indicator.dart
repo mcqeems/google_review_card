@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 /// Material 3 Expressive circular wavy progress indicator supporting both
@@ -47,6 +49,7 @@ class _CircularWavyProgressIndicatorState
   late final AnimationController _progressController;
   late Animation<double> _progressAnimation;
   double _displayedProgress = 0;
+  bool _animationsDisabled = false;
 
   @override
   void initState() {
@@ -54,15 +57,11 @@ class _CircularWavyProgressIndicatorState
     _waveController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1400),
-    )..repeat();
-
+    );
     _spinController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 2400),
     );
-    if (widget.value == null) {
-      _spinController.repeat();
-    }
 
     _displayedProgress = (widget.value ?? 0).clamp(0.0, 1.0);
     _progressController = AnimationController(
@@ -73,33 +72,56 @@ class _CircularWavyProgressIndicatorState
   }
 
   @override
-  void didUpdateWidget(covariant CircularWavyProgressIndicator oldWidget) {
-    super.didUpdateWidget(oldWidget);
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _animationsDisabled = MediaQuery.disableAnimationsOf(context);
+    _syncAmbientAnimations();
+  }
 
-    if (widget.value == null) {
-      if (!_spinController.isAnimating) {
-        _spinController.repeat();
-      }
+  void _syncAmbientAnimations() {
+    if (_animationsDisabled) {
+      if (_waveController.isAnimating) _waveController.stop();
+      if (_spinController.isAnimating) _spinController.stop();
       return;
     }
 
-    if (_spinController.isAnimating) {
+    if (!_waveController.isAnimating) {
+      unawaited(_waveController.repeat());
+    }
+    if (widget.value == null) {
+      if (!_spinController.isAnimating) {
+        unawaited(_spinController.repeat());
+      }
+    } else if (_spinController.isAnimating) {
       _spinController.stop();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant CircularWavyProgressIndicator oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncAmbientAnimations();
+
+    if (widget.value == null) {
+      return;
     }
 
     final target = widget.value!.clamp(0.0, 1.0);
     if ((target - _displayedProgress).abs() > 0.0001) {
       final begin = _progressAnimation.value;
       _displayedProgress = target;
-      _progressAnimation = Tween<double>(begin: begin, end: target).animate(
-        CurvedAnimation(
-          parent: _progressController,
-          curve: Curves.easeOutCubic,
-        ),
-      );
-      _progressController
-        ..reset()
-        ..forward();
+      if (_animationsDisabled) {
+        _progressAnimation = AlwaysStoppedAnimation<double>(target);
+      } else {
+        _progressAnimation = Tween<double>(begin: begin, end: target).animate(
+          CurvedAnimation(
+            parent: _progressController,
+            curve: Curves.easeOutCubic,
+          ),
+        );
+        _progressController.reset();
+        unawaited(_progressController.forward());
+      }
     }
   }
 
@@ -269,7 +291,8 @@ class _CircularWavyPainter extends CustomPainter {
       final edgeEnvelope = progress >= 0.995
           ? 1.0
           : math.sin(math.pi * t).clamp(0.0, 1.0);
-      final localAmp = effectiveAmp * (0.35 + 0.65 * math.pow(edgeEnvelope, 0.45));
+      final localAmp =
+          effectiveAmp * (0.35 + 0.65 * math.pow(edgeEnvelope, 0.45));
       final r = baseRadius + localAmp * math.sin(waveCount * theta - phase);
       final x = center.dx + r * math.cos(theta);
       final y = center.dy + r * math.sin(theta);
@@ -293,5 +316,7 @@ class _CircularWavyPainter extends CustomPainter {
       oldDelegate.trackColor != trackColor ||
       oldDelegate.strokeWidth != strokeWidth ||
       oldDelegate.waveCount != waveCount ||
-      oldDelegate.waveAmplitude != waveAmplitude;
+      oldDelegate.waveAmplitude != waveAmplitude ||
+      oldDelegate.trackGap != trackGap ||
+      oldDelegate.isIndeterminate != isIndeterminate;
 }
