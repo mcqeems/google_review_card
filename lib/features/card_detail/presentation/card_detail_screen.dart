@@ -143,13 +143,15 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
               ),
               IconButton(
                 key: const ValueKey('delete_card_button'),
-                tooltip: 'Hapus kartu',
+                tooltip: _isDeleting ? 'Menghapus kartu...' : 'Hapus kartu',
                 onPressed: _isDeleting ? null : () => _confirmDelete(card),
                 icon: _isDeleting
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                    ? const ExcludeSemantics(
+                        child: SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
                       )
                     : Icon(Icons.delete_outline_rounded, color: scheme.error),
               ),
@@ -160,11 +162,14 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
             child: Column(
               children: [
-                Text(
-                  card.businessName,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
+                Semantics(
+                  header: true,
+                  child: Text(
+                    card.businessName,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
                 if (card.address.isNotEmpty) ...[
@@ -267,56 +272,63 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
                   ),
                 ),
                 const SizedBox(height: 18),
-                Card(
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    key: const ValueKey('open_stats_card_button'),
-                    onTap: () => widget.onOpenStats(card),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 14,
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: scheme.secondaryContainer,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Icon(
-                              Icons.bar_chart_rounded,
-                              color: scheme.onSecondaryContainer,
-                            ),
+                Semantics(
+                  button: true,
+                  child: MergeSemantics(
+                    child: Card(
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        key: const ValueKey('open_stats_card_button'),
+                        onTap: () => widget.onOpenStats(card),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 14,
                           ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Total kunjungan: ${card.visitCount}',
-                                  style: theme.textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  color: scheme.secondaryContainer,
+                                  borderRadius: BorderRadius.circular(12),
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  'Ketuk untuk melihat grafik statistik Kutt',
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: scheme.onSurfaceVariant,
-                                  ),
+                                child: Icon(
+                                  Icons.bar_chart_rounded,
+                                  color: scheme.onSecondaryContainer,
                                 ),
-                              ],
-                            ),
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Total kunjungan: ${card.visitCount}',
+                                      style: theme.textTheme.titleSmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'Ketuk untuk melihat grafik statistik Kutt',
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: scheme.onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Icon(
+                                Icons.chevron_right_rounded,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ],
                           ),
-                          Icon(
-                            Icons.chevron_right_rounded,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
@@ -337,11 +349,13 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
                               color: scheme.onSurfaceVariant,
                             ),
                             const SizedBox(width: 6),
-                            Text(
-                              'Target Link Ulasan Aktif',
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
-                                color: scheme.onSurfaceVariant,
+                            Expanded(
+                              child: Text(
+                                'Target Link Ulasan Aktif',
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: scheme.onSurfaceVariant,
+                                ),
                               ),
                             ),
                           ],

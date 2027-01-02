@@ -191,7 +191,12 @@ class _CircularWavyProgressIndicatorState
               ],
             );
           },
-          child: widget.center,
+          child: widget.center != null
+              ? ExcludeSemantics(
+                  excluding: widget.value != null,
+                  child: widget.center,
+                )
+              : null,
         ),
       ),
     );

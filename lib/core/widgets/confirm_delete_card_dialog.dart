@@ -24,7 +24,7 @@ Future<bool> showConfirmDeleteCardDialog(
           FilledButton(
             key: const ValueKey('confirm_delete_card_button'),
             style: FilledButton.styleFrom(
-              minimumSize: const Size(0, 42),
+              minimumSize: const Size(64, 48),
               backgroundColor: scheme.error,
               foregroundColor: scheme.onError,
             ),

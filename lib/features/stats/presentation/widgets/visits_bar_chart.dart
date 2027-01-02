@@ -18,24 +18,34 @@ class VisitsBarChart extends StatelessWidget {
   final List<int> views;
   final DateTime referenceTime;
 
-  List<String> _buildLabels(int count) {
+  List<({String visual, String semantic})> _buildLabels(int count) {
     final now = referenceTime.toLocal();
     return switch (range) {
       StatsRange.week => List.generate(count, (index) {
         final day = now.subtract(Duration(days: count - 1 - index));
-        return AppFormatters.formatWeekdayInitial(day);
+        return (
+          visual: AppFormatters.formatWeekdayInitial(day),
+          semantic: AppFormatters.formatWeekdayFull(day),
+        );
       }),
       StatsRange.day => List.generate(count, (index) {
         final hour = now.subtract(Duration(hours: count - 1 - index));
-        return AppFormatters.formatHour(hour);
+        final hh = AppFormatters.formatHour(hour);
+        return (visual: hh, semantic: 'Pukul $hh:00');
       }),
       StatsRange.month => List.generate(count, (index) {
         final day = now.subtract(Duration(days: count - 1 - index));
-        return AppFormatters.formatDayOfMonth(day);
+        return (
+          visual: AppFormatters.formatDayOfMonth(day),
+          semantic: AppFormatters.formatDayMonthFull(day),
+        );
       }),
       StatsRange.year => List.generate(count, (index) {
         final monthDate = DateTime(now.year, now.month - (count - 1 - index));
-        return AppFormatters.formatShortMonth(monthDate);
+        return (
+          visual: AppFormatters.formatShortMonth(monthDate),
+          semantic: AppFormatters.formatMonthYearFull(monthDate),
+        );
       }),
     };
   }
@@ -45,6 +55,9 @@ class VisitsBarChart extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final semantics = AppSemanticColors.of(context);
+    final textScaler = MediaQuery.textScalerOf(context);
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+
     final data = views.isEmpty ? List<int>.filled(7, 0) : views;
     final labels = _buildLabels(data.length);
     final total = data.fold<int>(0, (sum, value) => sum + value);
@@ -52,10 +65,14 @@ class VisitsBarChart extends StatelessWidget {
     final effectiveMax = maxVal == 0 ? 1 : maxVal;
     final isScrollable = data.length > 12;
 
+    final scaledLabelHeight = math.max(18.0, textScaler.scale(14));
+    final chartHeight = 136.0 + (scaledLabelHeight * 2) + 20.0;
+    final minSlotWidth = math.max(30.0, textScaler.scale(26));
+
     Widget buildBarsRow(double totalWidth) {
       final barSlotWidth = isScrollable
-          ? 30.0
-          : math.max(24.0, totalWidth / data.length);
+          ? minSlotWidth
+          : math.max(minSlotWidth, totalWidth / data.length);
       final barWidth = isScrollable
           ? 14.0
           : math.min(26.0, barSlotWidth * 0.56);
@@ -67,6 +84,7 @@ class VisitsBarChart extends StatelessWidget {
             : MainAxisAlignment.spaceAround,
         children: List.generate(data.length, (index) {
           final value = data[index];
+          final label = labels[index];
           final isPeak = maxVal > 0 && value == maxVal;
           final fraction = value / effectiveMax;
           final barHeight = value == 0 ? 4.0 : math.max(10.0, 136.0 * fraction);
@@ -75,8 +93,10 @@ class VisitsBarChart extends StatelessWidget {
               ? scheme.outlineVariant.withValues(alpha: 0.45)
               : (isPeak ? semantics.chartPeak : scheme.primary);
 
+          final peakSuffix = isPeak ? ' (puncak)' : '';
+
           return Semantics(
-            label: '${labels[index]}: $value kunjungan',
+            label: '${label.semantic}: $value kunjungan$peakSuffix',
             excludeSemantics: true,
             child: SizedBox(
               width: barSlotWidth,
@@ -84,25 +104,30 @@ class VisitsBarChart extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   SizedBox(
-                    height: 18,
+                    height: scaledLabelHeight,
                     child: (value > 0 || !isScrollable)
-                        ? Text(
-                            '$value',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              fontSize: 10,
-                              fontWeight: isPeak
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                              color: isPeak
-                                  ? semantics.chartPeak
-                                  : scheme.onSurfaceVariant,
+                        ? FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              '$value',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                fontSize: 10,
+                                fontWeight: isPeak
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: isPeak
+                                    ? semantics.chartPeak
+                                    : scheme.onSurfaceVariant,
+                              ),
                             ),
                           )
                         : null,
                   ),
                   const SizedBox(height: 4),
                   AnimatedContainer(
-                    duration: const Duration(milliseconds: 280),
+                    duration: disableAnimations
+                        ? Duration.zero
+                        : const Duration(milliseconds: 280),
                     curve: Curves.easeOutCubic,
                     width: barWidth,
                     height: barHeight,
@@ -115,14 +140,21 @@ class VisitsBarChart extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    labels[index],
-                    maxLines: 1,
-                    overflow: TextOverflow.visible,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      fontSize: 10,
-                      color: scheme.onSurfaceVariant,
-                      fontWeight: isPeak ? FontWeight.w700 : FontWeight.w500,
+                  SizedBox(
+                    height: scaledLabelHeight,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        label.visual,
+                        maxLines: 1,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontSize: 10,
+                          color: scheme.onSurfaceVariant,
+                          fontWeight: isPeak
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -139,12 +171,15 @@ class VisitsBarChart extends StatelessWidget {
           'Grafik kunjungan ${range.subtitle}, total $total kunjungan, puncak $maxVal kunjungan',
       child: LayoutBuilder(
         builder: (context, constraints) {
+          final needsScroll =
+              isScrollable ||
+              (minSlotWidth * data.length > constraints.maxWidth);
           final content = SizedBox(
-            height: 192,
+            height: chartHeight,
             child: buildBarsRow(constraints.maxWidth),
           );
 
-          if (!isScrollable) return content;
+          if (!needsScroll) return content;
 
           return SingleChildScrollView(
             scrollDirection: Axis.horizontal,

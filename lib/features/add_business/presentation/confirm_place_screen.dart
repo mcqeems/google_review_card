@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -168,10 +170,12 @@ class _ConfirmPlaceScreenState extends State<ConfirmPlaceScreen> {
                                 color: scheme.primary,
                               ),
                               const SizedBox(width: 8),
-                              Text(
-                                'Hasil Konversi Productmate',
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
+                              Expanded(
+                                child: Text(
+                                  'Hasil Konversi Productmate',
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
                             ],
@@ -268,7 +272,9 @@ class _ConfirmPlaceScreenState extends State<ConfirmPlaceScreen> {
                     controller: _nameController,
                     enabled: !isSubmitting,
                     textCapitalization: TextCapitalization.words,
+                    textInputAction: TextInputAction.next,
                     decoration: const InputDecoration(
+                      labelText: 'Nama Bisnis',
                       hintText: 'Contoh: Kopi Senja',
                       prefixIcon: Icon(Icons.storefront_outlined),
                     ),
@@ -293,7 +299,9 @@ class _ConfirmPlaceScreenState extends State<ConfirmPlaceScreen> {
                     enabled: !isSubmitting,
                     maxLines: 2,
                     textCapitalization: TextCapitalization.sentences,
+                    textInputAction: TextInputAction.next,
                     decoration: const InputDecoration(
+                      labelText: 'Alamat Bisnis (opsional)',
                       hintText: 'Contoh: Jl. Ponorogo-Pacitan No. 12, Ponorogo',
                       prefixIcon: Icon(Icons.place_outlined),
                     ),
@@ -325,7 +333,12 @@ class _ConfirmPlaceScreenState extends State<ConfirmPlaceScreen> {
                         controller: _slugController,
                         enabled: !isSubmitting,
                         autocorrect: false,
+                        textInputAction: TextInputAction.done,
+                        onFieldSubmitted: (_) {
+                          if (!isSubmitting) unawaited(_submit());
+                        },
                         decoration: InputDecoration(
+                          labelText: 'Nama pendek short link (opsional)',
                           prefixIcon: const Icon(Icons.short_text_rounded),
                           hintText: suggestedSlug,
                           helperMaxLines: 2,
@@ -362,11 +375,13 @@ class _ConfirmPlaceScreenState extends State<ConfirmPlaceScreen> {
                                 height: 18,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2.2,
-                                  color: scheme.onPrimary,
+                                  color: scheme.onSurfaceVariant,
                                 ),
                               ),
                               const SizedBox(width: 12),
-                              const Text('Membuat Short Link di Kutt...'),
+                              const Flexible(
+                                child: Text('Membuat Short Link di Kutt...'),
+                              ),
                             ],
                           )
                         : const Text('Ya, Ini Tempat Saya'),

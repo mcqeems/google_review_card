@@ -75,7 +75,7 @@ class ReviewCardFront extends StatelessWidget {
                     size: 24,
                     color: isDark
                         ? const Color(0xFFFBBF24)
-                        : const Color(0xFFF59E0B),
+                        : const Color(0xFFD97706),
                   ),
                 ),
               ),
@@ -189,33 +189,36 @@ class _Cr80CardShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = printTheme == CardPrintTheme.dark;
 
-    return AspectRatio(
-      aspectRatio: kCr80AspectRatio,
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          gradient: isDark
-              ? const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFF1F2024), Color(0xFF0A0A0D)],
-                )
-              : null,
-          color: isDark ? null : Colors.white,
-          border: Border.all(
-            color: isDark ? const Color(0xFF2E3038) : const Color(0xFFE2E8F0),
-            width: 1.2,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.08),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.0,
+      child: AspectRatio(
+        aspectRatio: kCr80AspectRatio,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            gradient: isDark
+                ? const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF1F2024), Color(0xFF0A0A0D)],
+                  )
+                : null,
+            color: isDark ? null : Colors.white,
+            border: Border.all(
+              color: isDark ? const Color(0xFF2E3038) : const Color(0xFFE2E8F0),
+              width: 1.2,
             ),
-          ],
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.08),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          padding: padding,
+          child: child,
         ),
-        padding: padding,
-        child: child,
       ),
     );
   }

@@ -101,9 +101,10 @@ class _StatsScreenState extends State<StatsScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 10,
+                  runSpacing: 6,
                   children: [
                     Text(
                       AppFormatters.formatDecimal(displayTotal),
@@ -113,7 +114,6 @@ class _StatsScreenState extends State<StatsScreen> {
                         letterSpacing: -1,
                       ),
                     ),
-                    const SizedBox(width: 10),
                     if (activePeriod != null)
                       Container(
                         padding: const EdgeInsets.symmetric(
@@ -179,7 +179,11 @@ class _StatsScreenState extends State<StatsScreen> {
                     child: isLoading && _stats == null
                         ? const SizedBox(
                             height: 192,
-                            child: Center(child: CircularProgressIndicator()),
+                            child: Center(
+                              child: CircularProgressIndicator(
+                                semanticsLabel: 'Memuat grafik statistik',
+                              ),
+                            ),
                           )
                         : VisitsBarChart(
                             range: _selectedRange,
@@ -201,10 +205,13 @@ class _StatsScreenState extends State<StatsScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              'Ringkasan Perangkat (${_selectedRange.label})',
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w700,
+                            Semantics(
+                              header: true,
+                              child: Text(
+                                'Ringkasan Perangkat (${_selectedRange.label})',
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
                             const SizedBox(height: 10),
@@ -260,7 +267,7 @@ class _StatsScreenState extends State<StatsScreen> {
                           height: 18,
                           child: CircularProgressIndicator(
                             strokeWidth: 2.2,
-                            color: scheme.onPrimary,
+                            color: scheme.onSurfaceVariant,
                           ),
                         )
                       : const Icon(Icons.refresh_rounded),

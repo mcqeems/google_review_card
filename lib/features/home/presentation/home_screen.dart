@@ -90,7 +90,7 @@ class HomeScreen extends StatelessWidget {
             FilledButton(
               key: const ValueKey('confirm_sign_out_button'),
               style: FilledButton.styleFrom(
-                minimumSize: const Size(0, 42),
+                minimumSize: const Size(64, 48),
                 backgroundColor: scheme.error,
                 foregroundColor: scheme.onError,
               ),
@@ -121,9 +121,11 @@ class HomeScreen extends StatelessWidget {
         final hydration = resolvedCardsController.hydration;
         final isHydrating = hydration.isLoading;
 
+        final appBarHeight = MediaQuery.textScalerOf(context).scale(72);
+
         return Scaffold(
           appBar: AppBar(
-            toolbarHeight: 72,
+            toolbarHeight: appBarHeight < 72 ? 72 : appBarHeight,
             title: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -287,33 +289,40 @@ class HomeScreen extends StatelessWidget {
         separatorBuilder: (_, _) => const SizedBox(height: 12),
         itemBuilder: (context, index) {
           if (index == 0) {
-            return Row(
-              children: [
-                Text(
-                  'Kartu Saya',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: scheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    '${cards.length}',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: scheme.onPrimaryContainer,
-                      fontWeight: FontWeight.w700,
+            return Semantics(
+              header: true,
+              child: MergeSemantics(
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        'Kartu Saya',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: scheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '${cards.length}',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: scheme.onPrimaryContainer,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             );
           }
 
@@ -371,12 +380,18 @@ class _SequentialHydrationView extends StatelessWidget {
                 waveAmplitude: 3.6,
                 semanticsLabel: title,
                 center: percentText != null
-                    ? Text(
-                        percentText,
-                        key: const ValueKey('wavy_hydration_percent'),
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: scheme.primary,
+                    ? Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            percentText,
+                            key: const ValueKey('wavy_hydration_percent'),
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: scheme.primary,
+                            ),
+                          ),
                         ),
                       )
                     : Icon(Icons.sync_rounded, size: 28, color: scheme.primary),
@@ -451,104 +466,122 @@ class _ReviewCardTile extends StatelessWidget {
 
     return Card(
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: scheme.primaryContainer.withValues(alpha: 0.7),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  Icons.qr_code_2_rounded,
-                  color: scheme.onPrimaryContainer,
-                  size: 26,
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      card.businessName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      card.displayShortLink,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.primary,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      '${card.visitCount} kunjungan • Dibuat $createdLabel',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              PopupMenuButton<String>(
-                tooltip: 'Menu kartu',
-                onSelected: (value) {
-                  if (value == 'open') onTap();
-                  if (value == 'copy') onCopy();
-                  if (value == 'delete') onDelete();
-                },
-                itemBuilder: (_) => [
-                  const PopupMenuItem(
-                    value: 'open',
-                    child: ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.qr_code_rounded),
-                      title: Text('Detail & QR'),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              button: true,
+              label:
+                  '${card.businessName}, ${card.displayShortLink}, ${card.visitCount} kunjungan, dibuat $createdLabel',
+              child: InkWell(
+                onTap: onTap,
+                child: ExcludeSemantics(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: scheme.primaryContainer.withValues(
+                              alpha: 0.7,
+                            ),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(
+                            Icons.qr_code_2_rounded,
+                            color: scheme.onPrimaryContainer,
+                            size: 26,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                card.businessName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                card.displayShortLink,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: scheme.primary,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                              const SizedBox(height: 5),
+                              Text(
+                                '${card.visitCount} kunjungan • Dibuat $createdLabel',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const PopupMenuItem(
-                    value: 'copy',
-                    child: ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.copy_rounded),
-                      title: Text('Salin Short Link'),
-                    ),
-                  ),
-                  PopupMenuItem(
-                    value: 'delete',
-                    child: ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(
-                        Icons.delete_outline_rounded,
-                        color: scheme.error,
-                      ),
-                      title: Text(
-                        'Hapus Kartu',
-                        style: TextStyle(color: scheme.error),
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ],
+            ),
           ),
-        ),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: PopupMenuButton<String>(
+              tooltip: 'Menu kartu ${card.businessName}',
+              onSelected: (value) {
+                if (value == 'open') onTap();
+                if (value == 'copy') onCopy();
+                if (value == 'delete') onDelete();
+              },
+              itemBuilder: (_) => [
+                const PopupMenuItem(
+                  value: 'open',
+                  child: ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.qr_code_rounded),
+                    title: Text('Detail & QR'),
+                  ),
+                ),
+                const PopupMenuItem(
+                  value: 'copy',
+                  child: ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.copy_rounded),
+                    title: Text('Salin Short Link'),
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'delete',
+                  child: ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      Icons.delete_outline_rounded,
+                      color: scheme.error,
+                    ),
+                    title: Text(
+                      'Hapus Kartu',
+                      style: TextStyle(color: scheme.error),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -599,7 +632,7 @@ class _EmptyCardsView extends StatelessWidget {
                         child: const Icon(
                           Icons.star_rounded,
                           size: 14,
-                          color: Colors.white,
+                          color: Color(0xFF1F2024),
                         ),
                       ),
                     ),

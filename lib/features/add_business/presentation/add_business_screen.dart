@@ -157,6 +157,7 @@ class _AddBusinessScreenState extends State<AddBusinessScreen> {
                     if (!isLoading && !isBlocked) unawaited(_convertLink());
                   },
                   decoration: InputDecoration(
+                    labelText: 'Link Google Maps',
                     hintText: 'https://maps.app.goo.gl/...',
                     prefixIcon: const Icon(Icons.link_rounded),
                     suffixIcon: ValueListenableBuilder<TextEditingValue>(
@@ -226,11 +227,11 @@ class _AddBusinessScreenState extends State<AddBusinessScreen> {
                               height: 18,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2.2,
-                                color: scheme.onPrimary,
+                                color: scheme.onSurfaceVariant,
                               ),
                             ),
                             const SizedBox(width: 12),
-                            const Text('Mengonversi Link...'),
+                            const Flexible(child: Text('Mengonversi Link...')),
                           ],
                         )
                       : Text(

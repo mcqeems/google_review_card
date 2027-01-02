@@ -29,7 +29,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     warningBorder: Color(0xFFF6D57E),
     warningIcon: Color(0xFFB45309),
     onWarningContainer: Color(0xFF78350F),
-    chartPeak: Color(0xFF0F9D58),
+    chartPeak: Color(0xFF137333),
     starAccent: Color(0xFFF59E0B),
   );
 

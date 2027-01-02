@@ -159,12 +159,15 @@ class _AuthScreenState extends State<AuthScreen> {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      Text(
-                        'ReviewCard',
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.headlineMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.5,
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          'ReviewCard',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.headlineMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.5,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -306,12 +309,16 @@ class _AuthScreenState extends State<AuthScreen> {
                                     height: 18,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2.2,
-                                      color: scheme.onPrimary,
+                                      color: scheme.onSurfaceVariant,
                                     ),
                                   ),
                                   const SizedBox(width: 12),
-                                  Text(
-                                    isRegister ? 'Mendaftarkan...' : 'Masuk...',
+                                  Flexible(
+                                    child: Text(
+                                      isRegister
+                                          ? 'Mendaftarkan...'
+                                          : 'Masuk...',
+                                    ),
                                   ),
                                 ],
                               )

@@ -5,9 +5,12 @@ final class AppFormatters {
 
   static DateFormat? _cardDate;
   static DateFormat? _weekday;
+  static DateFormat? _weekdayFull;
   static DateFormat? _hour;
   static DateFormat? _dayOfMonth;
+  static DateFormat? _dayMonthFull;
   static DateFormat? _shortMonth;
+  static DateFormat? _monthYearFull;
   static NumberFormat? _decimal;
 
   static String formatCardDate(DateTime date) {
@@ -25,6 +28,11 @@ final class AppFormatters {
     return _weekday!.format(day).substring(0, 1).toUpperCase();
   }
 
+  static String formatWeekdayFull(DateTime day) {
+    _weekdayFull ??= DateFormat('EEEE, d MMM', 'id_ID');
+    return _weekdayFull!.format(day);
+  }
+
   static String formatHour(DateTime time) {
     _hour ??= DateFormat('HH');
     return _hour!.format(time);
@@ -35,8 +43,18 @@ final class AppFormatters {
     return _dayOfMonth!.format(day);
   }
 
+  static String formatDayMonthFull(DateTime day) {
+    _dayMonthFull ??= DateFormat('d MMMM', 'id_ID');
+    return _dayMonthFull!.format(day);
+  }
+
   static String formatShortMonth(DateTime monthDate) {
     _shortMonth ??= DateFormat('MMM', 'id_ID');
     return _shortMonth!.format(monthDate);
+  }
+
+  static String formatMonthYearFull(DateTime monthDate) {
+    _monthYearFull ??= DateFormat('MMMM yyyy', 'id_ID');
+    return _monthYearFull!.format(monthDate);
   }
 }

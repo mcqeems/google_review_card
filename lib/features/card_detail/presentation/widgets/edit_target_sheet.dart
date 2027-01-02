@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -229,10 +231,13 @@ class _EditTargetSheetState extends State<EditTargetSheet> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Ubah Target Link',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
+                Semantics(
+                  header: true,
+                  child: Text(
+                    'Ubah Target Link',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -274,6 +279,12 @@ class _EditTargetSheetState extends State<EditTargetSheet> {
                     controller: _mapsController,
                     enabled: !isConverting && !isSaving,
                     keyboardType: TextInputType.url,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) {
+                      if (!isConverting && !isSaving && !isCoolingDown) {
+                        unawaited(_convertMapsUrl());
+                      }
+                    },
                     onChanged: (_) {
                       _clearErrors();
                       if (_convertedPlace != null) {
@@ -365,6 +376,10 @@ class _EditTargetSheetState extends State<EditTargetSheet> {
                     controller: _directUrlController,
                     enabled: !isSaving,
                     keyboardType: TextInputType.url,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) {
+                      if (!isSaving) unawaited(_saveTarget());
+                    },
                     maxLines: 2,
                     onChanged: (_) => _clearErrors(),
                     decoration: InputDecoration(
@@ -407,11 +422,11 @@ class _EditTargetSheetState extends State<EditTargetSheet> {
                               height: 18,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2.2,
-                                color: scheme.onPrimary,
+                                color: scheme.onSurfaceVariant,
                               ),
                             ),
                             const SizedBox(width: 12),
-                            const Text('Menyimpan ke Kutt...'),
+                            const Flexible(child: Text('Menyimpan ke Kutt...')),
                           ],
                         )
                       : const Text('Simpan Target Baru'),

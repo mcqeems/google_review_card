@@ -30,40 +30,44 @@ class ErrorBanner extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                error.type == AppErrorType.rateLimited
-                    ? Icons.hourglass_top_rounded
-                    : Icons.error_outline_rounded,
-                color: scheme.onErrorContainer,
-                size: 20,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      error.title,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        color: scheme.onErrorContainer,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      error.fullMessage,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onErrorContainer,
-                        height: 1.4,
-                      ),
-                    ),
-                  ],
+          Semantics(
+            container: true,
+            liveRegion: true,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  error.type == AppErrorType.rateLimited
+                      ? Icons.hourglass_top_rounded
+                      : Icons.error_outline_rounded,
+                  color: scheme.onErrorContainer,
+                  size: 20,
                 ),
-              ),
-            ],
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        error.title,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: scheme.onErrorContainer,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        error.fullMessage,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onErrorContainer,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
           if (cooldownSeconds > 0) ...[
             const SizedBox(height: 10),
@@ -82,11 +86,13 @@ class ErrorBanner extends StatelessWidget {
                     color: scheme.onErrorContainer,
                   ),
                   const SizedBox(width: 6),
-                  Text(
-                    'Tunggu $cooldownSeconds detik sebelum mencoba lagi',
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: scheme.onErrorContainer,
-                      fontWeight: FontWeight.w600,
+                  Flexible(
+                    child: Text(
+                      'Tunggu $cooldownSeconds detik sebelum mencoba lagi',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: scheme.onErrorContainer,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],

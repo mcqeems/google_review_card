@@ -106,33 +106,37 @@ class _CardPreviewScreenState extends State<CardPreviewScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Center(
-              child: SegmentedButton<CardPrintTheme>(
-                key: const ValueKey('card_theme_toggle'),
-                segments: const [
-                  ButtonSegment(
-                    value: CardPrintTheme.light,
-                    label: Text('Light'),
-                    icon: Icon(Icons.light_mode_outlined, size: 18),
-                  ),
-                  ButtonSegment(
-                    value: CardPrintTheme.dark,
-                    label: Text('Dark'),
-                    icon: Icon(Icons.dark_mode_outlined, size: 18),
-                  ),
-                ],
-                selected: {_printTheme},
-                onSelectionChanged: _isExporting
-                    ? null
-                    : (selection) {
-                        final next = selection.first;
-                        setState(() => _printTheme = next);
-                        AppSnackbar.info(
-                          context,
-                          next == CardPrintTheme.dark
-                              ? 'Pratinjau kartu tema Dark aktif.'
-                              : 'Pratinjau kartu tema Light aktif.',
-                        );
-                      },
+              child: Semantics(
+                container: true,
+                label: 'Tema cetak kartu',
+                child: SegmentedButton<CardPrintTheme>(
+                  key: const ValueKey('card_theme_toggle'),
+                  segments: const [
+                    ButtonSegment(
+                      value: CardPrintTheme.light,
+                      label: Text('Light'),
+                      icon: Icon(Icons.light_mode_outlined, size: 18),
+                    ),
+                    ButtonSegment(
+                      value: CardPrintTheme.dark,
+                      label: Text('Dark'),
+                      icon: Icon(Icons.dark_mode_outlined, size: 18),
+                    ),
+                  ],
+                  selected: {_printTheme},
+                  onSelectionChanged: _isExporting
+                      ? null
+                      : (selection) {
+                          final next = selection.first;
+                          setState(() => _printTheme = next);
+                          AppSnackbar.info(
+                            context,
+                            next == CardPrintTheme.dark
+                                ? 'Pratinjau kartu tema Dark aktif.'
+                                : 'Pratinjau kartu tema Light aktif.',
+                          );
+                        },
+                ),
               ),
             ),
             const SizedBox(height: 18),
@@ -225,7 +229,7 @@ class _CardPreviewScreenState extends State<CardPreviewScreen> {
                         height: 18,
                         child: CircularProgressIndicator(
                           strokeWidth: 2.2,
-                          color: scheme.onPrimary,
+                          color: scheme.onSurfaceVariant,
                         ),
                       )
                     : const Icon(Icons.download_rounded),
