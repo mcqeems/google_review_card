@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../../app/app_router.dart';
 import '../../../core/errors/app_error.dart';
+import '../../../core/state/async_command.dart';
 import '../../../core/widgets/app_snackbar.dart';
 import '../../../core/widgets/error_banner.dart';
 import '../../../data/models/review_card.dart';
 import '../../cards/state/cards_controller.dart';
-import 'confirm_place_screen.dart';
 import 'widgets/maps_guide_card.dart';
 
 class AddBusinessScreen extends StatefulWidget {
@@ -24,11 +28,11 @@ class AddBusinessScreen extends StatefulWidget {
 
 class _AddBusinessScreenState extends State<AddBusinessScreen> {
   final TextEditingController _urlController = TextEditingController();
-  bool _isLoading = false;
-  AppException? _error;
+  final AsyncCommand _convertCommand = AsyncCommand();
 
   @override
   void dispose() {
+    _convertCommand.dispose();
     _urlController.dispose();
     super.dispose();
   }
@@ -39,15 +43,21 @@ class _AddBusinessScreenState extends State<AddBusinessScreen> {
       final text = data?.text?.trim() ?? '';
       if (!mounted) return;
       if (text.isEmpty) {
-        AppSnackbar.info(context, 'Clipboard kosong. Salin link Google Maps dulu.');
+        AppSnackbar.info(
+          context,
+          'Clipboard kosong. Salin link Google Maps dulu.',
+        );
         return;
       }
       _urlController.text = text;
-      setState(() => _error = null);
+      _convertCommand.clearError();
       AppSnackbar.info(context, 'Link ditempel dari clipboard.');
     } catch (_) {
       if (!mounted) return;
-      AppSnackbar.error(context, 'Gagal membaca clipboard. Tempel secara manual.');
+      AppSnackbar.error(
+        context,
+        'Gagal membaca clipboard. Tempel secara manual.',
+      );
     }
   }
 
@@ -61,54 +71,39 @@ class _AddBusinessScreenState extends State<AddBusinessScreen> {
         title: 'Link Google Maps masih kosong',
         message: 'Tempel link Google Maps bisnis kamu terlebih dahulu.',
       );
-      setState(() => _error = emptyError);
+      _convertCommand.setError(emptyError);
       AppSnackbar.error(context, emptyError.message);
       return;
     }
 
-    setState(() {
-      _isLoading = true;
-      _error = null;
-    });
-
-    try {
-      final place = await widget.cardsController.convertMapsLink(rawInput);
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      AppSnackbar.success(
-        context,
-        'Link ulasan ditemukan! Silakan konfirmasi detail tempat.',
-      );
-
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => ConfirmPlaceScreen(
-            cardsController: widget.cardsController,
-            place: place,
-            onCardCreated: widget.onCardCreated,
-          ),
-        ),
-      );
-    } on AppException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-        _error = e;
-      });
-      AppSnackbar.error(context, e.title);
-    } catch (_) {
-      if (!mounted) return;
-      const fallback = AppException(
+    final place = await _convertCommand.run(
+      () => widget.cardsController.convertMapsLink(rawInput),
+      fallbackError: const AppException(
         type: AppErrorType.unknown,
         title: 'Terjadi kesalahan',
         message: 'Tidak dapat memproses link Google Maps saat ini.',
         recoveryHint: 'Silakan coba lagi.',
+      ),
+    );
+
+    if (!mounted) return;
+    if (place != null) {
+      AppSnackbar.success(
+        context,
+        'Link ulasan ditemukan! Silakan konfirmasi detail tempat.',
       );
-      setState(() {
-        _isLoading = false;
-        _error = fallback;
-      });
-      AppSnackbar.error(context, fallback.message);
+      await AppRouter.openConfirmPlace(
+        context,
+        cardsController: widget.cardsController,
+        place: place,
+        onCardCreated: widget.onCardCreated,
+      );
+      return;
+    }
+
+    final error = _convertCommand.error;
+    if (error != null) {
+      AppSnackbar.error(context, error.title);
     }
   }
 
@@ -121,10 +116,12 @@ class _AddBusinessScreenState extends State<AddBusinessScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Buat Kartu Baru')),
       body: ListenableBuilder(
-        listenable: guard,
+        listenable: Listenable.merge([guard, _convertCommand]),
         builder: (context, _) {
           final remaining = guard.remainingSeconds;
           final isBlocked = remaining > 0;
+          final isLoading = _convertCommand.isRunning;
+          final error = _convertCommand.error;
 
           return SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -151,40 +148,41 @@ class _AddBusinessScreenState extends State<AddBusinessScreen> {
                 TextField(
                   key: const ValueKey('maps_url_input'),
                   controller: _urlController,
-                  enabled: !_isLoading,
+                  enabled: !isLoading,
                   keyboardType: TextInputType.url,
                   textInputAction: TextInputAction.done,
-                  minLines: 1,
                   maxLines: 3,
-                  onChanged: (_) {
-                    if (_error != null) setState(() => _error = null);
-                    setState(() {});
-                  },
+                  onChanged: (_) => _convertCommand.clearError(),
                   onSubmitted: (_) {
-                    if (!_isLoading && !isBlocked) _convertLink();
+                    if (!isLoading && !isBlocked) unawaited(_convertLink());
                   },
                   decoration: InputDecoration(
                     hintText: 'https://maps.app.goo.gl/...',
                     prefixIcon: const Icon(Icons.link_rounded),
-                    suffixIcon: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (_urlController.text.isNotEmpty)
-                          IconButton(
-                            tooltip: 'Hapus teks',
-                            onPressed: _isLoading
-                                ? null
-                                : () {
-                                    _urlController.clear();
-                                    setState(() => _error = null);
-                                  },
-                            icon: const Icon(Icons.clear_rounded, size: 18),
-                          ),
-                        TextButton(
-                          onPressed: _isLoading ? null : _pasteFromClipboard,
-                          child: const Text('Tempel'),
-                        ),
-                      ],
+                    suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _urlController,
+                      builder: (context, value, _) {
+                        return Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (value.text.isNotEmpty)
+                              IconButton(
+                                tooltip: 'Hapus teks',
+                                onPressed: isLoading
+                                    ? null
+                                    : () {
+                                        _urlController.clear();
+                                        _convertCommand.clearError();
+                                      },
+                                icon: const Icon(Icons.clear_rounded, size: 18),
+                              ),
+                            TextButton(
+                              onPressed: isLoading ? null : _pasteFromClipboard,
+                              child: const Text('Tempel'),
+                            ),
+                          ],
+                        );
+                      },
                     ),
                   ),
                 ),
@@ -195,13 +193,14 @@ class _AddBusinessScreenState extends State<AddBusinessScreen> {
                     color: scheme.onSurfaceVariant,
                   ),
                 ),
-                if (_error != null) ...[
+                if (error != null) ...[
                   const SizedBox(height: 16),
                   ErrorBanner(
-                    error: _error!,
-                    cooldownSeconds:
-                        _error!.type == AppErrorType.rateLimited ? remaining : 0,
-                    onRetry: (_isLoading || isBlocked) ? null : _convertLink,
+                    error: error,
+                    cooldownSeconds: error.type == AppErrorType.rateLimited
+                        ? remaining
+                        : 0,
+                    onRetry: (isLoading || isBlocked) ? null : _convertLink,
                   ),
                 ] else if (isBlocked) ...[
                   const SizedBox(height: 16),
@@ -218,8 +217,8 @@ class _AddBusinessScreenState extends State<AddBusinessScreen> {
                 const SizedBox(height: 20),
                 FilledButton(
                   key: const ValueKey('convert_maps_button'),
-                  onPressed: (_isLoading || isBlocked) ? null : _convertLink,
-                  child: _isLoading
+                  onPressed: (isLoading || isBlocked) ? null : _convertLink,
+                  child: isLoading
                       ? Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
