@@ -36,14 +36,8 @@ class _CardPreviewScreenState extends State<CardPreviewScreen> {
 
   Future<List<ExportedPng>> _renderSelectedPngs() async {
     if (_exportMode == CardExportMode.separateFiles) {
-      final frontBytes = await CardImageExporter.captureBoundaryPng(
-        _frontKey,
-        pixelRatio: 3.0,
-      );
-      final backBytes = await CardImageExporter.captureBoundaryPng(
-        _backKey,
-        pixelRatio: 3.0,
-      );
+      final frontBytes = await CardImageExporter.captureBoundaryPng(_frontKey);
+      final backBytes = await CardImageExporter.captureBoundaryPng(_backKey);
       return [
         ExportedPng(baseName: '${_fileSlug}_depan', bytes: frontBytes),
         ExportedPng(baseName: '${_fileSlug}_belakang', bytes: backBytes),
@@ -52,7 +46,6 @@ class _CardPreviewScreenState extends State<CardPreviewScreen> {
 
     final combinedBytes = await CardImageExporter.captureBoundaryPng(
       _combinedKey,
-      pixelRatio: 3.0,
     );
     return [
       ExportedPng(baseName: '${_fileSlug}_lembar_cetak', bytes: combinedBytes),

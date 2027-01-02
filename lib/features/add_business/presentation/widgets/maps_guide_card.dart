@@ -34,7 +34,7 @@ class MapsGuideCard extends StatelessWidget {
             const SizedBox(height: 14),
             Row(
               children: [
-                Expanded(
+                const Expanded(
                   child: _StepIllustration(
                     icon: Icons.location_on_outlined,
                     badge: '1',
@@ -46,7 +46,7 @@ class MapsGuideCard extends StatelessWidget {
                   size: 16,
                   color: scheme.onSurfaceVariant,
                 ),
-                Expanded(
+                const Expanded(
                   child: _StepIllustration(
                     icon: Icons.share_outlined,
                     badge: '2',
@@ -58,7 +58,7 @@ class MapsGuideCard extends StatelessWidget {
                   size: 16,
                   color: scheme.onSurfaceVariant,
                 ),
-                Expanded(
+                const Expanded(
                   child: _StepIllustration(
                     icon: Icons.link_rounded,
                     badge: '3',

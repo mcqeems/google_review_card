@@ -1,10 +1,13 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
+
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../errors/app_error.dart';
 import 'image_exporter_io.dart'
-    if (dart.library.js_interop) 'image_exporter_web.dart' as platform_exporter;
+    if (dart.library.js_interop) 'image_exporter_web.dart'
+    as platform_exporter;
 
 class ExportedPng {
   const ExportedPng({required this.baseName, required this.bytes});
@@ -57,6 +60,5 @@ final class CardImageExporter {
   static Future<void> sharePngs(
     List<ExportedPng> files, {
     required String shareText,
-  }) =>
-      platform_exporter.sharePngs(files, shareText: shareText);
+  }) => platform_exporter.sharePngs(files, shareText: shareText);
 }

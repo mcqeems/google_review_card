@@ -1,5 +1,6 @@
 import 'package:gal/gal.dart';
 import 'package:share_plus/share_plus.dart';
+
 import '../errors/app_error.dart';
 import 'image_exporter.dart';
 
@@ -13,8 +14,7 @@ Future<String> savePngs(List<ExportedPng> files) async {
           type: AppErrorType.exportFailed,
           title: 'Izin galeri ditolak',
           message: 'Aplikasi memerlukan izin penyimpanan untuk menyimpan PNG.',
-          recoveryHint:
-              'Aktifkan izin Foto/Penyimpanan di pengaturan Android lalu coba lagi.',
+          recoveryHint: 'Aktifkan izin Foto/Penyimpanan di pengaturan Android lalu coba lagi.',
         );
       }
     }
@@ -62,7 +62,6 @@ Future<void> sharePngs(
             .toList(),
         fileNameOverrides: files.map((f) => f.fileName).toList(),
         text: shareText,
-        downloadFallbackEnabled: true,
       ),
     );
   } catch (_) {

@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 /// Tracks the Productmate HTTP 429 cooldown (>= 60 seconds per proposal F9/T7).
@@ -18,8 +19,9 @@ class RateLimitGuard extends ChangeNotifier {
   bool get isCoolingDown => remainingSeconds > 0;
 
   void triggerCooldown([int seconds = minCooldownSeconds]) {
-    final enforced =
-        seconds < minCooldownSeconds ? minCooldownSeconds : seconds;
+    final enforced = seconds < minCooldownSeconds
+        ? minCooldownSeconds
+        : seconds;
     _unblocksAt = DateTime.now().add(Duration(seconds: enforced));
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {

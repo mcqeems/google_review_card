@@ -2,11 +2,7 @@ import 'package:flutter/foundation.dart';
 
 @immutable
 class AuthUser {
-  const AuthUser({
-    required this.id,
-    required this.name,
-    required this.email,
-  });
+  const AuthUser({required this.id, required this.name, required this.email});
 
   final String id;
   final String name;
@@ -35,10 +31,7 @@ class AuthUser {
 
 @immutable
 class AuthSession {
-  const AuthSession({
-    required this.user,
-    required this.token,
-  });
+  const AuthSession({required this.user, required this.token});
 
   final AuthUser user;
   final String token;

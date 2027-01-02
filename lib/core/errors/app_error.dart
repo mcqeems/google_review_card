@@ -39,10 +39,9 @@ class AppException implements Exception {
       type == AppErrorType.backendUnavailable ||
       type == AppErrorType.unknown;
 
-  String get fullMessage =>
-      recoveryHint == null || recoveryHint!.isEmpty
-          ? message
-          : '$message $recoveryHint';
+  String get fullMessage => recoveryHint == null || recoveryHint!.isEmpty
+      ? message
+      : '$message $recoveryHint';
 
   @override
   String toString() => 'AppException($type, $statusCode): $title — $message';

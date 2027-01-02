@@ -52,9 +52,8 @@ final class MapsUrlParser {
         final rawSegment = segments[placeIndex + 1];
         if (rawSegment.isNotEmpty && !rawSegment.startsWith('@')) {
           try {
-            final decoded = Uri.decodeComponent(
-              rawSegment.replaceAll('+', ' '),
-            ).trim();
+            final decoded = Uri.decodeComponent(rawSegment.replaceAll('+', ' '))
+                .trim();
             if (decoded.isNotEmpty && !decoded.startsWith('data=')) {
               return decoded;
             }

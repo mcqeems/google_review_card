@@ -14,11 +14,7 @@ import '../state/auth_controller.dart';
 enum _AuthMode { login, register }
 
 class AuthScreen extends StatefulWidget {
-  const AuthScreen({
-    super.key,
-    this.authController,
-    this.themeController,
-  });
+  const AuthScreen({super.key, this.authController, this.themeController});
 
   final AuthController? authController;
   final ThemeController? themeController;

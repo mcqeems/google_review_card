@@ -71,7 +71,8 @@ class AuthController extends ChangeNotifier {
       _restoreError = const AppException(
         type: AppErrorType.backendUnavailable,
         title: 'Gagal memeriksa sesi',
-        message: 'Tidak dapat menghubungi server untuk memverifikasi akun Anda.',
+        message:
+            'Tidak dapat menghubungi server untuk memverifikasi akun Anda.',
         recoveryHint: 'Periksa koneksi internet Anda lalu coba lagi.',
       );
       _status = AuthStatus.sessionError;

@@ -149,8 +149,7 @@ class AuthApiClient {
             type: AppErrorType.backendUnavailable,
             title: 'Konfigurasi server backend belum diisi',
             message: 'BACKEND_BASE_URL masih menggunakan nilai sementara.',
-            recoveryHint:
-                'Isi BACKEND_BASE_URL di file .env dengan URL server Elysia Anda.',
+            recoveryHint: 'Isi BACKEND_BASE_URL di file .env dengan URL server Elysia Anda.',
           );
         }
         return const AppException(
@@ -184,7 +183,8 @@ class AuthApiClient {
       );
     }
 
-    if (code.contains('PASSWORD_TOO_SHORT') || rawMessage.contains('password')) {
+    if (code.contains('PASSWORD_TOO_SHORT') ||
+        rawMessage.contains('password')) {
       if (isSignUp && rawMessage.contains('short')) {
         return AppException(
           type: AppErrorType.authInvalidCredentials,

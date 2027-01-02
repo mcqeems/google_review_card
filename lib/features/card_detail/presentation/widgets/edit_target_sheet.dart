@@ -156,8 +156,7 @@ class _EditTargetSheetState extends State<EditTargetSheet> {
           const AppException(
             type: AppErrorType.invalidMapsUrl,
             title: 'Konversi link terlebih dahulu',
-            message:
-                'Ketuk "Konversi Link Maps" agar link ulasan baru terbentuk sebelum disimpan.',
+            message: 'Ketuk "Konversi Link Maps" agar link ulasan baru terbentuk sebelum disimpan.',
           ),
         );
         AppSnackbar.error(context, 'Konversi link Maps terlebih dahulu.');
@@ -370,8 +369,7 @@ class _EditTargetSheetState extends State<EditTargetSheet> {
                     onChanged: (_) => _clearErrors(),
                     decoration: InputDecoration(
                       labelText: 'URL ulasan Google langsung',
-                      hintText:
-                          'https://search.google.com/local/writereview?placeid=...',
+                      hintText: 'https://search.google.com/local/writereview?placeid=...',
                       suffixIcon: TextButton(
                         onPressed: isSaving
                             ? null

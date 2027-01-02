@@ -77,9 +77,7 @@ final class AppRouter {
     required ReviewCard card,
   }) {
     return Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => CardPreviewScreen(card: card),
-      ),
+      MaterialPageRoute<void>(builder: (_) => CardPreviewScreen(card: card)),
     );
   }
 
@@ -90,10 +88,8 @@ final class AppRouter {
   }) {
     return Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder: (_) => StatsScreen(
-          cardsController: cardsController,
-          card: card,
-        ),
+        builder: (_) =>
+            StatsScreen(cardsController: cardsController, card: card),
       ),
     );
   }
@@ -108,11 +104,8 @@ final class AppRouter {
       kuttId: card.kuttId,
       initialCard: card,
       onOpenPreview: (selected) => openCardPreview(context, card: selected),
-      onOpenStats: (selected) => openStats(
-        context,
-        cardsController: cardsController,
-        card: selected,
-      ),
+      onOpenStats: (selected) =>
+          openStats(context, cardsController: cardsController, card: selected),
     );
   }
 }

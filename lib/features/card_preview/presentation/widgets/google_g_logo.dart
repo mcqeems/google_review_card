@@ -72,12 +72,7 @@ class _GoogleGPainter extends CustomPainter {
       ..style = PaintingStyle.fill;
     final barTop = size.height * 0.5 - stroke * 0.46;
     canvas.drawRect(
-      Rect.fromLTWH(
-        size.width * 0.5,
-        barTop,
-        size.width * 0.47,
-        stroke * 0.92,
-      ),
+      Rect.fromLTWH(size.width * 0.5, barTop, size.width * 0.47, stroke * 0.92),
       barPaint,
     );
   }

@@ -322,7 +322,8 @@ class HomeScreen extends StatelessWidget {
             card: card,
             onTap: () => onOpenCard(card),
             onCopy: () => unawaited(_copyShortLink(context, card)),
-            onDelete: () => unawaited(_confirmDelete(context, controller, card)),
+            onDelete: () =>
+                unawaited(_confirmDelete(context, controller, card)),
           );
         },
       ),
@@ -340,7 +341,9 @@ class _SequentialHydrationView extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final progress = hydration.progress;
-    final percentText = progress != null ? '${(progress * 100).round()}%' : null;
+    final percentText = progress != null
+        ? '${(progress * 100).round()}%'
+        : null;
 
     final title =
         hydration.phase == HydrationPhase.hydratingKutt &&

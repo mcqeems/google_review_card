@@ -154,8 +154,7 @@ class BackendLinksApiClient {
             type: AppErrorType.backendUnavailable,
             title: 'Konfigurasi server backend belum diisi',
             message: 'BACKEND_BASE_URL masih menggunakan nilai sementara.',
-            recoveryHint:
-                'Isi BACKEND_BASE_URL di file .env dengan URL server Elysia Anda.',
+            recoveryHint: 'Isi BACKEND_BASE_URL di file .env dengan URL server Elysia Anda.',
           );
         }
         return const AppException(

@@ -1,6 +1,8 @@
 import 'dart:js_interop';
+
 import 'package:share_plus/share_plus.dart';
 import 'package:web/web.dart' as web;
+
 import '../errors/app_error.dart';
 import 'image_exporter.dart';
 
@@ -46,7 +48,6 @@ Future<void> sharePngs(
             .toList(),
         fileNameOverrides: files.map((f) => f.fileName).toList(),
         text: shareText,
-        downloadFallbackEnabled: true,
       ),
     );
   } catch (_) {

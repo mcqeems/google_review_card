@@ -87,10 +87,8 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
       isScrollControlled: true,
       showDragHandle: true,
       useSafeArea: true,
-      builder: (_) => EditTargetSheet(
-        cardsController: widget.cardsController,
-        card: card,
-      ),
+      builder: (_) =>
+          EditTargetSheet(cardsController: widget.cardsController, card: card),
     );
     if (updated != null && mounted) {
       AppSnackbar.success(

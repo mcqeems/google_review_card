@@ -208,8 +208,7 @@ class _AddBusinessScreenState extends State<AddBusinessScreen> {
                     error: const AppException(
                       type: AppErrorType.rateLimited,
                       title: 'Batas permintaan Productmate aktif (429)',
-                      message:
-                          'Tunggu hingga hitung mundur selesai sebelum mencoba lagi.',
+                      message: 'Tunggu hingga hitung mundur selesai sebelum mencoba lagi.',
                     ),
                     cooldownSeconds: remaining,
                   ),

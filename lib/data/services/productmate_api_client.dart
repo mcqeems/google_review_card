@@ -23,8 +23,7 @@ class ProductmateApiClient {
         type: AppErrorType.invalidMapsUrl,
         title: 'Link Google Maps tidak valid',
         message: 'Masukkan link Google Maps yang diawali https://.',
-        recoveryHint:
-            'Buka bisnis Anda di Google Maps → ketuk Bagikan → pilih Salin link.',
+        recoveryHint: 'Buka bisnis Anda di Google Maps → ketuk Bagikan → pilih Salin link.',
         statusCode: 422,
       );
     }
@@ -96,23 +95,20 @@ class ProductmateApiClient {
           title: 'Link Google Maps tidak valid (422)',
           message:
               'Link tidak mengarah ke profil bisnis spesifik di Google Maps.',
-          recoveryHint:
-              'Buka profil bisnis yang tepat di Google Maps, pilih Bagikan, lalu salin link-nya.',
+          recoveryHint: 'Buka profil bisnis yang tepat di Google Maps, pilih Bagikan, lalu salin link-nya.',
           statusCode: 422,
         );
       case 429:
         final retryAfterHeader = int.tryParse(
           response.headers['retry-after']?.trim() ?? '',
         );
-        final waitSeconds =
-            (retryAfterHeader != null && retryAfterHeader >= 60)
+        final waitSeconds = (retryAfterHeader != null && retryAfterHeader >= 60)
             ? retryAfterHeader
             : 60;
         throw AppException(
           type: AppErrorType.rateLimited,
           title: 'Batas permintaan terlampaui (429)',
-          message:
-              'Terlalu banyak permintaan konversi ke Productmate dalam 1 menit.',
+          message: 'Terlalu banyak permintaan konversi ke Productmate dalam 1 menit.',
           recoveryHint: 'Tunggu minimal $waitSeconds detik lalu coba lagi.',
           statusCode: 429,
           retryAfterSeconds: waitSeconds,
@@ -122,8 +118,7 @@ class ProductmateApiClient {
           type: AppErrorType.shortUrlUnresolvable,
           title: 'Short URL Maps tidak dapat diurai (502)',
           message: 'Link pendek Google Maps gagal diurai oleh server.',
-          recoveryHint:
-              'Coba lagi atau buka link di browser lalu tempel URL Google Maps lengkap.',
+          recoveryHint: 'Coba lagi atau buka link di browser lalu tempel URL Google Maps lengkap.',
           statusCode: 502,
         );
       case 504:
@@ -131,8 +126,7 @@ class ProductmateApiClient {
           type: AppErrorType.timeout,
           title: 'Server konversi timeout (504)',
           message: 'Layanan Productmate membutuhkan waktu terlalu lama.',
-          recoveryHint:
-              'Coba lagi beberapa saat lagi atau gunakan URL Google Maps lengkap.',
+          recoveryHint: 'Coba lagi beberapa saat lagi atau gunakan URL Google Maps lengkap.',
           statusCode: 504,
         );
       default:

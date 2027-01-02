@@ -20,20 +20,10 @@ class ReviewQrView extends StatelessWidget {
     return QrImageView(
       data: data,
       size: size,
-      version: QrVersions.auto,
       errorCorrectionLevel: QrErrorCorrectLevel.H,
-      gapless: true,
       backgroundColor: Colors.white,
       padding: padding,
       semanticsLabel: 'QR Code $data',
-      eyeStyle: const QrEyeStyle(
-        eyeShape: QrEyeShape.square,
-        color: Colors.black,
-      ),
-      dataModuleStyle: const QrDataModuleStyle(
-        dataModuleShape: QrDataModuleShape.square,
-        color: Colors.black,
-      ),
     );
   }
 }

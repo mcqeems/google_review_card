@@ -265,9 +265,11 @@ class _AuthRootGateState extends State<_AuthRootGate> {
                     type: AppErrorType.backendUnavailable,
                     title: 'Gagal memeriksa sesi',
                     message: 'Tidak dapat terhubung ke server autentikasi.',
-                    recoveryHint: 'Periksa koneksi internet Anda lalu coba lagi.',
+                    recoveryHint:
+                        'Periksa koneksi internet Anda lalu coba lagi.',
                   ),
-              onRetry: () => unawaited(widget.authController.retryRestoreSession()),
+              onRetry: () =>
+                  unawaited(widget.authController.retryRestoreSession()),
               onSignOut: () => unawaited(_handleSignOut()),
             );
           case AuthStatus.unauthenticated:
