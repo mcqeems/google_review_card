@@ -1,16 +1,19 @@
-import 'dart:async';
 import 'dart:convert';
+
 import 'package:http/http.dart' as http;
+
 import '../../core/config/app_config.dart';
 import '../../core/errors/app_error.dart';
+import '../../core/network/api_http_helper.dart';
 import '../models/auth_user.dart';
 
 class AuthApiClient {
-  AuthApiClient({http.Client? client}) : _client = client ?? http.Client();
-
-  static const Duration _timeout = Duration(seconds: 20);
+  AuthApiClient({http.Client? client})
+    : _client = client ?? http.Client(),
+      _ownsClient = client == null;
 
   final http.Client _client;
+  final bool _ownsClient;
 
   Future<AuthSession> signUp({
     required String name,
@@ -80,7 +83,7 @@ class AuthApiClient {
     }
 
     if (response.statusCode == 200) {
-      final body = _tryDecodeMap(response.body);
+      final body = ApiHttpHelper.tryDecodeMap(response.body);
       final userMap = body?['user'];
       if (userMap is Map<String, dynamic>) {
         final user = AuthUser.fromJson(userMap);
@@ -104,14 +107,14 @@ class AuthApiClient {
             },
             body: '{}',
           )
-          .timeout(_timeout);
+          .timeout(ApiHttpHelper.defaultTimeout);
     } catch (_) {
       // Best-effort server revoke; local token is always cleared.
     }
   }
 
   AuthSession _parseAuthSession(http.Response response) {
-    final body = _tryDecodeMap(response.body);
+    final body = ApiHttpHelper.tryDecodeMap(response.body);
     final headerToken = response.headers['set-auth-token']?.trim();
     final bodyToken = (body?['token'] as String?)?.trim();
     final token = (headerToken != null && headerToken.isNotEmpty)
@@ -127,48 +130,42 @@ class AuthApiClient {
       );
     }
 
-    return AuthSession(
-      user: AuthUser.fromJson(userMap),
-      token: token,
-    );
+    return AuthSession(user: AuthUser.fromJson(userMap), token: token);
   }
 
-  Future<http.Response> _send(Future<http.Response> Function() request) async {
-    try {
-      return await request().timeout(_timeout);
-    } on TimeoutException {
-      throw const AppException(
+  Future<http.Response> _send(Future<http.Response> Function() request) {
+    return ApiHttpHelper.send(
+      request: request,
+      onTimeout: () => const AppException(
         type: AppErrorType.timeout,
         title: 'Server autentikasi timeout',
         message: 'Server backend terlalu lama merespons.',
         recoveryHint: 'Periksa koneksi dan status server backend Anda.',
         statusCode: 504,
-      );
-    } catch (_) {
-      if (AppConfig.isBackendUsingPlaceholder) {
-        throw const AppException(
+      ),
+      onTransportError: (_) {
+        if (AppConfig.isBackendUsingPlaceholder) {
+          return const AppException(
+            type: AppErrorType.backendUnavailable,
+            title: 'Konfigurasi server backend belum diisi',
+            message: 'BACKEND_BASE_URL masih menggunakan nilai sementara.',
+            recoveryHint:
+                'Isi BACKEND_BASE_URL di file .env dengan URL server Elysia Anda.',
+          );
+        }
+        return const AppException(
           type: AppErrorType.backendUnavailable,
-          title: 'Konfigurasi server backend belum diisi',
-          message: 'BACKEND_BASE_URL masih menggunakan nilai sementara.',
+          title: 'Tidak dapat terhubung ke server backend',
+          message: 'Gagal menghubungi server autentikasi ReviewCard.',
           recoveryHint:
-              'Isi BACKEND_BASE_URL di file .env dengan URL server Elysia Anda.',
+              'Pastikan server ElysiaJS sedang berjalan dan dapat dijangkau.',
         );
-      }
-      throw const AppException(
-        type: AppErrorType.backendUnavailable,
-        title: 'Tidak dapat terhubung ke server backend',
-        message: 'Gagal menghubungi server autentikasi ReviewCard.',
-        recoveryHint:
-            'Pastikan server ElysiaJS sedang berjalan dan dapat dijangkau.',
-      );
-    }
+      },
+    );
   }
 
-  AppException _mapAuthError(
-    http.Response response, {
-    required bool isSignUp,
-  }) {
-    final body = _tryDecodeMap(response.body);
+  AppException _mapAuthError(http.Response response, {required bool isSignUp}) {
+    final body = ApiHttpHelper.tryDecodeMap(response.body);
     final code = (body?['code'] ?? '').toString().toUpperCase();
     final rawMessage = (body?['message'] ?? body?['error'] ?? '')
         .toString()
@@ -181,7 +178,8 @@ class AuthApiClient {
         type: AppErrorType.authEmailTaken,
         title: 'Email sudah terdaftar',
         message: 'Akun dengan email tersebut sudah digunakan.',
-        recoveryHint: 'Silakan masuk menggunakan email tersebut atau pakai email lain.',
+        recoveryHint:
+            'Silakan masuk menggunakan email tersebut atau pakai email lain.',
         statusCode: response.statusCode,
       );
     }
@@ -210,7 +208,7 @@ class AuthApiClient {
     }
 
     if (response.statusCode == 403) {
-      return AppException(
+      return const AppException(
         type: AppErrorType.authUnauthorized,
         title: 'Akses ditolak (403)',
         message: 'Permintaan autentikasi ditolak oleh server.',
@@ -228,14 +226,9 @@ class AuthApiClient {
     );
   }
 
-  Map<String, dynamic>? _tryDecodeMap(String raw) {
-    try {
-      final decoded = jsonDecode(raw);
-      return decoded is Map<String, dynamic> ? decoded : null;
-    } catch (_) {
-      return null;
+  void dispose() {
+    if (_ownsClient) {
+      _client.close();
     }
   }
-
-  void dispose() => _client.close();
 }

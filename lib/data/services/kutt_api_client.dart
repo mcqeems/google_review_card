@@ -1,10 +1,14 @@
-import 'dart:async';
 import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+
 import '../../core/config/app_config.dart';
 import '../../core/errors/app_error.dart';
+import '../../core/network/api_http_helper.dart';
 import '../models/card_stats.dart';
 
+@immutable
 class KuttLinkResponse {
   const KuttLinkResponse({
     required this.id,
@@ -36,27 +40,59 @@ class KuttLinkResponse {
       visitCount: (json['visit_count'] as num?)?.toInt() ?? 0,
       createdAt:
           DateTime.tryParse(json['created_at'] as String? ?? '')?.toLocal() ??
-              now,
+          now,
       updatedAt:
           DateTime.tryParse(json['updated_at'] as String? ?? '')?.toLocal() ??
-              now,
+          now,
       description: json['description'] as String?,
     );
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is KuttLinkResponse &&
+          id == other.id &&
+          address == other.address &&
+          target == other.target &&
+          link == other.link &&
+          visitCount == other.visitCount &&
+          createdAt == other.createdAt &&
+          updatedAt == other.updatedAt &&
+          description == other.description;
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    address,
+    target,
+    link,
+    visitCount,
+    createdAt,
+    updatedAt,
+    description,
+  );
 }
 
 class KuttApiClient {
-  KuttApiClient({http.Client? client}) : _client = client ?? http.Client();
-
-  static const Duration _timeout = Duration(seconds: 20);
+  KuttApiClient({http.Client? client})
+    : _client = client ?? http.Client(),
+      _ownsClient = client == null;
 
   final http.Client _client;
+  final bool _ownsClient;
+
+  static const AppException _invalidJsonError = AppException(
+    type: AppErrorType.unknown,
+    title: 'Format respons Kutt tidak valid',
+    message: 'Server Kutt tidak mengembalikan data JSON yang sesuai.',
+  );
 
   Map<String, String> get _headers => {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        'X-API-Key': AppConfig.kuttApiKey,
-      };
+    'Content-Type': 'application/json',
+    'Accept': 'application/json',
+    'X-API-Key': AppConfig.kuttApiKey,
+  };
 
   Future<KuttLinkResponse> createLink({
     required String target,
@@ -80,7 +116,10 @@ class KuttApiClient {
     );
 
     if (response.statusCode == 200 || response.statusCode == 201) {
-      final map = _decodeJsonMap(response.body);
+      final map = ApiHttpHelper.decodeJsonMap(
+        response.body,
+        onInvalid: _invalidJsonError,
+      );
       final parsed = KuttLinkResponse.fromJson(map);
       if (parsed.id.isEmpty || parsed.link.isEmpty) {
         throw const AppException(
@@ -117,7 +156,12 @@ class KuttApiClient {
     );
 
     if (response.statusCode == 200) {
-      return KuttLinkResponse.fromJson(_decodeJsonMap(response.body));
+      return KuttLinkResponse.fromJson(
+        ApiHttpHelper.decodeJsonMap(
+          response.body,
+          onInvalid: _invalidJsonError,
+        ),
+      );
     }
 
     throw _mapKuttError(response);
@@ -149,7 +193,10 @@ class KuttApiClient {
     );
 
     if (response.statusCode == 200) {
-      final map = _decodeJsonMap(response.body);
+      final map = ApiHttpHelper.decodeJsonMap(
+        response.body,
+        onInvalid: _invalidJsonError,
+      );
       final parsed = KuttLinkResponse.fromJson(map);
       if (parsed.id.isEmpty || parsed.link.isEmpty) {
         throw const AppException(
@@ -173,47 +220,50 @@ class KuttApiClient {
     );
 
     if (response.statusCode == 200) {
-      final map = _decodeJsonMap(response.body);
+      final map = ApiHttpHelper.decodeJsonMap(
+        response.body,
+        onInvalid: _invalidJsonError,
+      );
       return CardStats.fromKuttJson(map, id);
     }
 
     throw _mapKuttError(response);
   }
 
-  Future<http.Response> _send(Future<http.Response> Function() request) async {
-    try {
-      return await request().timeout(_timeout);
-    } on TimeoutException {
-      throw const AppException(
+  Future<http.Response> _send(Future<http.Response> Function() request) {
+    return ApiHttpHelper.send(
+      request: request,
+      onTimeout: () => const AppException(
         type: AppErrorType.timeout,
         title: 'Server Kutt timeout',
         message: 'Server short link Kutt terlalu lama merespons.',
         recoveryHint: 'Periksa koneksi internet atau status server Kutt Anda.',
         statusCode: 504,
-      );
-    } catch (_) {
-      if (AppConfig.isKuttUsingPlaceholder) {
-        throw const AppException(
+      ),
+      onTransportError: (_) {
+        if (AppConfig.isKuttUsingPlaceholder) {
+          return const AppException(
+            type: AppErrorType.networkUnavailable,
+            title: 'Konfigurasi server Kutt belum diisi',
+            message:
+                'KUTT_BASE_URL dan KUTT_API_KEY masih menggunakan nilai sementara.',
+            recoveryHint:
+                'Isi file .env dengan domain & API key Kutt Anda lalu jalankan ulang aplikasi.',
+          );
+        }
+        return const AppException(
           type: AppErrorType.networkUnavailable,
-          title: 'Konfigurasi server Kutt belum diisi',
-          message:
-              'KUTT_BASE_URL dan KUTT_API_KEY masih menggunakan nilai sementara.',
+          title: 'Tidak dapat terhubung ke server Kutt',
+          message: 'Gagal menghubungi server short link Kutt.',
           recoveryHint:
-              'Isi file .env dengan domain & API key Kutt Anda lalu jalankan ulang aplikasi.',
+              'Periksa koneksi internet dan pastikan server Kutt sedang aktif.',
         );
-      }
-      throw const AppException(
-        type: AppErrorType.networkUnavailable,
-        title: 'Tidak dapat terhubung ke server Kutt',
-        message: 'Gagal menghubungi server short link Kutt.',
-        recoveryHint:
-            'Periksa koneksi internet dan pastikan server Kutt sedang aktif.',
-      );
-    }
+      },
+    );
   }
 
   AppException _mapKuttError(http.Response response) {
-    final body = _tryDecodeMap(response.body);
+    final body = ApiHttpHelper.tryDecodeMap(response.body);
     final rawError = (body?['error'] ?? body?['message'] ?? '')
         .toString()
         .toLowerCase();
@@ -230,18 +280,19 @@ class KuttApiClient {
     }
 
     if (rawError.contains('already in use') ||
-        rawError.contains('custom url') && rawError.contains('use')) {
+        (rawError.contains('custom url') && rawError.contains('use'))) {
       return AppException(
         type: AppErrorType.customUrlTaken,
         title: 'Nama pendek sudah digunakan',
         message: 'Custom URL tersebut sudah dipakai di server Kutt.',
-        recoveryHint: 'Gunakan nama pendek lain atau kosongkan agar dibuat otomatis.',
+        recoveryHint:
+            'Gunakan nama pendek lain atau kosongkan agar dibuat otomatis.',
         statusCode: response.statusCode,
       );
     }
 
     if (response.statusCode == 404 || rawError.contains('could not be found')) {
-      return AppException(
+      return const AppException(
         type: AppErrorType.linkNotFound,
         title: 'Short link tidak ditemukan',
         message: 'Data short link tidak ditemukan di server Kutt.',
@@ -280,26 +331,9 @@ class KuttApiClient {
     );
   }
 
-  Map<String, dynamic> _decodeJsonMap(String raw) {
-    final map = _tryDecodeMap(raw);
-    if (map == null) {
-      throw const AppException(
-        type: AppErrorType.unknown,
-        title: 'Format respons Kutt tidak valid',
-        message: 'Server Kutt tidak mengembalikan data JSON yang sesuai.',
-      );
-    }
-    return map;
-  }
-
-  Map<String, dynamic>? _tryDecodeMap(String raw) {
-    try {
-      final decoded = jsonDecode(raw);
-      return decoded is Map<String, dynamic> ? decoded : null;
-    } catch (_) {
-      return null;
+  void dispose() {
+    if (_ownsClient) {
+      _client.close();
     }
   }
-
-  void dispose() => _client.close();
 }

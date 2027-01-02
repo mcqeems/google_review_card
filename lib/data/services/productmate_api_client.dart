@@ -1,18 +1,20 @@
-import 'dart:async';
 import 'dart:convert';
+
 import 'package:http/http.dart' as http;
+
 import '../../core/config/app_config.dart';
 import '../../core/errors/app_error.dart';
+import '../../core/network/api_http_helper.dart';
 import '../../core/utils/maps_url_parser.dart';
 import '../models/place_conversion_result.dart';
 
 class ProductmateApiClient {
   ProductmateApiClient({http.Client? client})
-      : _client = client ?? http.Client();
-
-  static const Duration _timeout = Duration(seconds: 20);
+    : _client = client ?? http.Client(),
+      _ownsClient = client == null;
 
   final http.Client _client;
+  final bool _ownsClient;
 
   Future<PlaceConversionResult> convertMapsLink(String rawInput) async {
     final normalizedUrl = MapsUrlParser.extractUrl(rawInput);
@@ -27,43 +29,41 @@ class ProductmateApiClient {
       );
     }
 
-    late final http.Response response;
-    try {
-      response = await _client
-          .post(
-            AppConfig.productmateEndpoint(),
-            headers: const {
-              'Content-Type': 'application/json',
-              'Accept': 'application/json',
-            },
-            body: jsonEncode({'maps_url': normalizedUrl}),
-          )
-          .timeout(_timeout);
-    } on TimeoutException {
-      throw const AppException(
+    final response = await ApiHttpHelper.send(
+      request: () => _client.post(
+        AppConfig.productmateEndpoint(),
+        headers: const {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: jsonEncode({'maps_url': normalizedUrl}),
+      ),
+      onTimeout: () => const AppException(
         type: AppErrorType.timeout,
         title: 'Waktu permintaan habis',
         message: 'Server Productmate terlalu lama merespons (timeout).',
         recoveryHint: 'Periksa koneksi internet Anda lalu coba lagi.',
         statusCode: 504,
-      );
-    } on http.ClientException {
-      throw const AppException(
-        type: AppErrorType.networkUnavailable,
-        title: 'Gagal terhubung ke layanan konversi',
-        message: 'Tidak dapat menjangkau layanan Productmate.',
-        recoveryHint: 'Pastikan koneksi internet aktif lalu coba kembali.',
-      );
-    } catch (_) {
-      throw const AppException(
-        type: AppErrorType.networkUnavailable,
-        title: 'Koneksi bermasalah',
-        message: 'Terjadi gangguan jaringan saat mengonversi link Maps.',
-        recoveryHint: 'Periksa koneksi internet Anda lalu coba lagi.',
-      );
-    }
+      ),
+      onTransportError: (error) {
+        if (error is http.ClientException) {
+          return const AppException(
+            type: AppErrorType.networkUnavailable,
+            title: 'Gagal terhubung ke layanan konversi',
+            message: 'Tidak dapat menjangkau layanan Productmate.',
+            recoveryHint: 'Pastikan koneksi internet aktif lalu coba kembali.',
+          );
+        }
+        return const AppException(
+          type: AppErrorType.networkUnavailable,
+          title: 'Koneksi bermasalah',
+          message: 'Terjadi gangguan jaringan saat mengonversi link Maps.',
+          recoveryHint: 'Periksa koneksi internet Anda lalu coba lagi.',
+        );
+      },
+    );
 
-    final body = _tryDecodeMap(response.body);
+    final body = ApiHttpHelper.tryDecodeMap(response.body);
 
     if (response.statusCode == 200) {
       final placeId = (body?['place_id'] as String?)?.trim() ?? '';
@@ -106,8 +106,8 @@ class ProductmateApiClient {
         );
         final waitSeconds =
             (retryAfterHeader != null && retryAfterHeader >= 60)
-                ? retryAfterHeader
-                : 60;
+            ? retryAfterHeader
+            : 60;
         throw AppException(
           type: AppErrorType.rateLimited,
           title: 'Batas permintaan terlampaui (429)',
@@ -146,14 +146,9 @@ class ProductmateApiClient {
     }
   }
 
-  Map<String, dynamic>? _tryDecodeMap(String raw) {
-    try {
-      final decoded = jsonDecode(raw);
-      return decoded is Map<String, dynamic> ? decoded : null;
-    } catch (_) {
-      return null;
+  void dispose() {
+    if (_ownsClient) {
+      _client.close();
     }
   }
-
-  void dispose() => _client.close();
 }

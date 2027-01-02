@@ -1,23 +1,25 @@
-import 'dart:async';
 import 'dart:convert';
+
 import 'package:http/http.dart' as http;
+
 import '../../core/config/app_config.dart';
 import '../../core/errors/app_error.dart';
+import '../../core/network/api_http_helper.dart';
 import '../models/backend_link_record.dart';
 
 class BackendLinksApiClient {
   BackendLinksApiClient({http.Client? client})
-      : _client = client ?? http.Client();
-
-  static const Duration _timeout = Duration(seconds: 20);
+    : _client = client ?? http.Client(),
+      _ownsClient = client == null;
 
   final http.Client _client;
+  final bool _ownsClient;
 
   Map<String, String> _headers(String token) => {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        'Authorization': 'Bearer $token',
-      };
+    'Content-Type': 'application/json',
+    'Accept': 'application/json',
+    'Authorization': 'Bearer $token',
+  };
 
   Future<List<BackendLinkRecord>> listLinks(String token) async {
     final response = await _send(
@@ -28,7 +30,7 @@ class BackendLinksApiClient {
     );
 
     if (response.statusCode == 200) {
-      final map = _tryDecodeMap(response.body);
+      final map = ApiHttpHelper.tryDecodeMap(response.body);
       final rawList = map?['data'];
       if (rawList is List<dynamic>) {
         return rawList
@@ -64,7 +66,7 @@ class BackendLinksApiClient {
     );
 
     if (response.statusCode == 200 || response.statusCode == 201) {
-      final map = _tryDecodeMap(response.body);
+      final map = ApiHttpHelper.tryDecodeMap(response.body);
       final data = map?['data'];
       if (data is Map<String, dynamic>) {
         return BackendLinkRecord.fromJson(data);
@@ -101,7 +103,7 @@ class BackendLinksApiClient {
     );
 
     if (response.statusCode == 200) {
-      final map = _tryDecodeMap(response.body);
+      final map = ApiHttpHelper.tryDecodeMap(response.body);
       final data = map?['data'];
       if (data is Map<String, dynamic>) {
         return BackendLinkRecord.fromJson(data);
@@ -136,34 +138,34 @@ class BackendLinksApiClient {
     throw _mapError(response);
   }
 
-  Future<http.Response> _send(Future<http.Response> Function() request) async {
-    try {
-      return await request().timeout(_timeout);
-    } on TimeoutException {
-      throw const AppException(
+  Future<http.Response> _send(Future<http.Response> Function() request) {
+    return ApiHttpHelper.send(
+      request: request,
+      onTimeout: () => const AppException(
         type: AppErrorType.timeout,
         title: 'Server backend timeout',
         message: 'Server database terlalu lama merespons.',
         recoveryHint: 'Periksa koneksi internet dan coba lagi.',
         statusCode: 504,
-      );
-    } catch (_) {
-      if (AppConfig.isBackendUsingPlaceholder) {
-        throw const AppException(
+      ),
+      onTransportError: (_) {
+        if (AppConfig.isBackendUsingPlaceholder) {
+          return const AppException(
+            type: AppErrorType.backendUnavailable,
+            title: 'Konfigurasi server backend belum diisi',
+            message: 'BACKEND_BASE_URL masih menggunakan nilai sementara.',
+            recoveryHint:
+                'Isi BACKEND_BASE_URL di file .env dengan URL server Elysia Anda.',
+          );
+        }
+        return const AppException(
           type: AppErrorType.backendUnavailable,
-          title: 'Konfigurasi server backend belum diisi',
-          message: 'BACKEND_BASE_URL masih menggunakan nilai sementara.',
-          recoveryHint:
-              'Isi BACKEND_BASE_URL di file .env dengan URL server Elysia Anda.',
+          title: 'Tidak dapat terhubung ke server backend',
+          message: 'Gagal menghubungi API database ReviewCard.',
+          recoveryHint: 'Pastikan server ElysiaJS sedang aktif.',
         );
-      }
-      throw const AppException(
-        type: AppErrorType.backendUnavailable,
-        title: 'Tidak dapat terhubung ke server backend',
-        message: 'Gagal menghubungi API database ReviewCard.',
-        recoveryHint: 'Pastikan server ElysiaJS sedang aktif.',
-      );
-    }
+      },
+    );
   }
 
   AppException _mapError(http.Response response) {
@@ -195,14 +197,9 @@ class BackendLinksApiClient {
     );
   }
 
-  Map<String, dynamic>? _tryDecodeMap(String raw) {
-    try {
-      final decoded = jsonDecode(raw);
-      return decoded is Map<String, dynamic> ? decoded : null;
-    } catch (_) {
-      return null;
+  void dispose() {
+    if (_ownsClient) {
+      _client.close();
     }
   }
-
-  void dispose() => _client.close();
 }
