@@ -1,11 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/app_scope.dart';
 import '../../../core/errors/app_error.dart';
+import '../../../core/theme/app_semantic_colors.dart';
 import '../../../core/theme/theme_controller.dart';
+import '../../../core/utils/app_formatters.dart';
 import '../../../core/widgets/app_snackbar.dart';
 import '../../../core/widgets/circular_wavy_progress_indicator.dart';
+import '../../../core/widgets/confirm_delete_card_dialog.dart';
 import '../../../core/widgets/error_banner.dart';
 import '../../../data/models/auth_user.dart';
 import '../../../data/models/review_card.dart';
@@ -14,8 +19,8 @@ import '../../cards/state/cards_controller.dart';
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
     super.key,
-    required this.cardsController,
-    required this.themeController,
+    this.cardsController,
+    this.themeController,
     required this.currentUser,
     required this.onCreateCard,
     required this.onOpenCard,
@@ -23,13 +28,19 @@ class HomeScreen extends StatelessWidget {
     required this.onSignOut,
   });
 
-  final CardsController cardsController;
-  final ThemeController themeController;
+  final CardsController? cardsController;
+  final ThemeController? themeController;
   final AuthUser currentUser;
   final VoidCallback onCreateCard;
   final ValueChanged<ReviewCard> onOpenCard;
   final Future<void> Function() onRefreshCards;
   final Future<void> Function() onSignOut;
+
+  CardsController _resolveCardsController(BuildContext context) =>
+      cardsController ?? AppScope.of(context).cardsController;
+
+  ThemeController _resolveThemeController(BuildContext context) =>
+      themeController ?? AppScope.of(context).themeController;
 
   Future<void> _copyShortLink(BuildContext context, ReviewCard card) async {
     await Clipboard.setData(ClipboardData(text: card.shortLink));
@@ -37,39 +48,16 @@ class HomeScreen extends StatelessWidget {
     AppSnackbar.info(context, 'Short link disalin: ${card.displayShortLink}');
   }
 
-  Future<void> _confirmDelete(BuildContext context, ReviewCard card) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        final scheme = Theme.of(dialogContext).colorScheme;
-        return AlertDialog(
-          title: const Text('Hapus Kartu?'),
-          content: Text(
-            'Kartu "${card.businessName}" dan short link ${card.displayShortLink} akan dihapus dari server Kutt dan akun Anda.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Batal'),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(0, 42),
-                backgroundColor: scheme.error,
-                foregroundColor: scheme.onError,
-              ),
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('Hapus'),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (confirmed != true || !context.mounted) return;
+  Future<void> _confirmDelete(
+    BuildContext context,
+    CardsController controller,
+    ReviewCard card,
+  ) async {
+    final confirmed = await showConfirmDeleteCardDialog(context, card);
+    if (!confirmed || !context.mounted) return;
 
     try {
-      await cardsController.deleteCard(card);
+      await controller.deleteCard(card);
       if (!context.mounted) return;
       AppSnackbar.success(
         context,
@@ -122,13 +110,15 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final resolvedCardsController = _resolveCardsController(context);
+    final resolvedThemeController = _resolveThemeController(context);
     final platformBrightness = MediaQuery.platformBrightnessOf(context);
-    final isDark = themeController.isCurrentlyDark(platformBrightness);
+    final isDark = resolvedThemeController.isCurrentlyDark(platformBrightness);
 
     return ListenableBuilder(
-      listenable: cardsController,
+      listenable: resolvedCardsController,
       builder: (context, _) {
-        final hydration = cardsController.hydration;
+        final hydration = resolvedCardsController.hydration;
         final isHydrating = hydration.isLoading;
 
         return Scaffold(
@@ -163,7 +153,7 @@ class HomeScreen extends StatelessWidget {
                     ? 'Ganti ke tema terang'
                     : 'Ganti ke tema gelap',
                 onPressed: () async {
-                  final nextMode = await themeController.toggle(
+                  final nextMode = await resolvedThemeController.toggle(
                     platformBrightness: platformBrightness,
                   );
                   if (!context.mounted) return;
@@ -183,7 +173,9 @@ class HomeScreen extends StatelessWidget {
                 tooltip: 'Akun',
                 icon: const Icon(Icons.account_circle_outlined),
                 onSelected: (value) {
-                  if (value == 'logout') _confirmSignOut(context);
+                  if (value == 'logout') {
+                    unawaited(_confirmSignOut(context));
+                  }
                 },
                 itemBuilder: (_) => [
                   PopupMenuItem<String>(
@@ -228,7 +220,7 @@ class HomeScreen extends StatelessWidget {
               const SizedBox(width: 4),
             ],
           ),
-          body: _buildBody(context, hydration),
+          body: _buildBody(context, resolvedCardsController, hydration),
           bottomNavigationBar: SafeArea(
             minimum: const EdgeInsets.fromLTRB(16, 8, 16, 16),
             child: FilledButton.icon(
@@ -243,15 +235,19 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildBody(BuildContext context, HydrationProgress hydration) {
+  Widget _buildBody(
+    BuildContext context,
+    CardsController controller,
+    HydrationProgress hydration,
+  ) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
-    if (hydration.isLoading || !cardsController.isLoaded) {
+    if (hydration.isLoading || !controller.isLoaded) {
       return _SequentialHydrationView(hydration: hydration);
     }
 
-    final cards = cardsController.cards;
+    final cards = controller.cards;
     if (hydration.error != null && cards.isEmpty) {
       return Center(
         child: SingleChildScrollView(
@@ -268,50 +264,68 @@ class HomeScreen extends StatelessWidget {
     }
 
     if (cards.isEmpty) {
-      return _EmptyCardsView(onCreateCard: onCreateCard);
+      return RefreshIndicator(
+        onRefresh: onRefreshCards,
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: const _EmptyCardsView(),
+            ),
+          ),
+        ),
+      );
     }
 
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-      itemCount: cards.length + 1,
-      separatorBuilder: (_, index) => SizedBox(height: index == 0 ? 12 : 12),
-      itemBuilder: (context, index) {
-        if (index == 0) {
-          return Row(
-            children: [
-              Text(
-                'Kartu Saya',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: scheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  '${cards.length}',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: scheme.onPrimaryContainer,
+    return RefreshIndicator(
+      onRefresh: onRefreshCards,
+      child: ListView.separated(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        itemCount: cards.length + 1,
+        separatorBuilder: (_, _) => const SizedBox(height: 12),
+        itemBuilder: (context, index) {
+          if (index == 0) {
+            return Row(
+              children: [
+                Text(
+                  'Kartu Saya',
+                  style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-              ),
-            ],
-          );
-        }
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: scheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '${cards.length}',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: scheme.onPrimaryContainer,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            );
+          }
 
-        final card = cards[index - 1];
-        return _ReviewCardTile(
-          card: card,
-          onTap: () => onOpenCard(card),
-          onCopy: () => _copyShortLink(context, card),
-          onDelete: () => _confirmDelete(context, card),
-        );
-      },
+          final card = cards[index - 1];
+          return _ReviewCardTile(
+            card: card,
+            onTap: () => onOpenCard(card),
+            onCopy: () => unawaited(_copyShortLink(context, card)),
+            onDelete: () => unawaited(_confirmDelete(context, controller, card)),
+          );
+        },
+      ),
     );
   }
 }
@@ -326,9 +340,7 @@ class _SequentialHydrationView extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final progress = hydration.progress;
-    final percentText = progress != null
-        ? '${(progress * 100).round()}%'
-        : null;
+    final percentText = progress != null ? '${(progress * 100).round()}%' : null;
 
     final title =
         hydration.phase == HydrationPhase.hydratingKutt &&
@@ -353,7 +365,6 @@ class _SequentialHydrationView extends StatelessWidget {
                 value: progress,
                 size: 112,
                 strokeWidth: 6.5,
-                waveCount: 10,
                 waveAmplitude: 3.6,
                 semanticsLabel: title,
                 center: percentText != null
@@ -433,10 +444,7 @@ class _ReviewCardTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final createdLabel = DateFormat(
-      'd MMM yyyy',
-      'id_ID',
-    ).format(card.createdAt.toLocal());
+    final createdLabel = AppFormatters.formatCardDate(card.createdAt);
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -544,17 +552,16 @@ class _ReviewCardTile extends StatelessWidget {
 }
 
 class _EmptyCardsView extends StatelessWidget {
-  const _EmptyCardsView({required this.onCreateCard});
-
-  final VoidCallback onCreateCard;
+  const _EmptyCardsView();
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final semantics = AppSemanticColors.of(context);
 
     return Center(
-      child: SingleChildScrollView(
+      child: Padding(
         padding: const EdgeInsets.all(24),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 360),
@@ -582,7 +589,7 @@ class _EmptyCardsView extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.all(4),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF59E0B),
+                          color: semantics.starAccent,
                           shape: BoxShape.circle,
                           border: Border.all(color: scheme.surface, width: 2),
                         ),
