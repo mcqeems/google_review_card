@@ -1,5 +1,5 @@
 name: google_review_card
-description: "A new Flutter project."
+description: "Google Review QR Card generator with dynamic Kutt short links, visit analytics, and print-ready PNG export."
 publish_to: 'none'
 version: 0.1.0+1
 
