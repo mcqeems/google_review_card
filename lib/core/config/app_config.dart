@@ -1,8 +1,3 @@
-/// Compile-time application configuration loaded via `--dart-define`
-/// or `--dart-define-from-file=.env`.
-///
-/// Temporary placeholder defaults are intentionally non-functional so real
-/// API requests fail cleanly until you configure your backend & Kutt servers.
 final class AppConfig {
   const AppConfig._();
 
