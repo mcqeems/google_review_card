@@ -2,8 +2,11 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import '../../../core/errors/app_error.dart';
+import '../../../core/utils/maps_url_parser.dart';
 import '../../../core/widgets/app_snackbar.dart';
+import '../../../core/widgets/confirm_delete_card_dialog.dart';
 import '../../../core/widgets/review_qr_view.dart';
 import '../../../data/models/review_card.dart';
 import '../../cards/state/cards_controller.dart';
@@ -42,7 +45,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
   }
 
   Future<void> _openShortLink(ReviewCard card) async {
-    final uri = Uri.tryParse(card.shortLink);
+    final uri = MapsUrlParser.parseSafeExternalUri(card.shortLink);
     if (uri == null) {
       AppSnackbar.error(context, 'Short link tidak valid.');
       return;
@@ -98,36 +101,8 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
   }
 
   Future<void> _confirmDelete(ReviewCard card) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        final scheme = Theme.of(dialogContext).colorScheme;
-        return AlertDialog(
-          title: const Text('Hapus Kartu?'),
-          content: Text(
-            'Kartu "${card.businessName}" dan short link ${card.displayShortLink} akan dihapus permanen dari Kutt dan daftar lokal.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Batal'),
-            ),
-            FilledButton(
-              key: const ValueKey('confirm_delete_card_button'),
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(0, 42),
-                backgroundColor: scheme.error,
-                foregroundColor: scheme.onError,
-              ),
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('Hapus'),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (confirmed != true || !mounted) return;
+    final confirmed = await showConfirmDeleteCardDialog(context, card);
+    if (!confirmed || !mounted) return;
 
     setState(() => _isDeleting = true);
     try {
@@ -178,10 +153,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
                         height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : Icon(
-                        Icons.delete_outline_rounded,
-                        color: scheme.error,
-                      ),
+                    : Icon(Icons.delete_outline_rounded, color: scheme.error),
               ),
               const SizedBox(width: 4),
             ],
@@ -189,7 +161,6 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
           body: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Text(
                   card.businessName,
@@ -209,37 +180,39 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
                   ),
                 ],
                 const SizedBox(height: 18),
-                Material(
-                  color: Colors.white,
-                  elevation: 1,
-                  shadowColor: Colors.black.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(20),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    key: const ValueKey('qr_preview_tap_target'),
-                    onTap: () => widget.onOpenPreview(card),
-                    child: Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: scheme.outlineVariant.withValues(alpha: 0.7),
+                Semantics(
+                  button: true,
+                  label:
+                      'Buka pratinjau kartu cetak untuk ${card.businessName}',
+                  child: Material(
+                    color: Colors.white,
+                    elevation: 1,
+                    shadowColor: Colors.black.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(20),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      key: const ValueKey('qr_preview_tap_target'),
+                      onTap: () => widget.onOpenPreview(card),
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: scheme.outlineVariant.withValues(alpha: 0.7),
+                          ),
                         ),
-                      ),
-                      child: ReviewQrView(
-                        data: card.shortLink,
-                        size: 216,
-                        padding: const EdgeInsets.all(8),
+                        child: ReviewQrView(
+                          data: card.shortLink,
+                          size: 216,
+                          padding: const EdgeInsets.all(8),
+                        ),
                       ),
                     ),
                   ),
                 ),
                 const SizedBox(height: 14),
                 Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
+                  padding: const EdgeInsets.only(left: 14, right: 4),
                   decoration: BoxDecoration(
                     color: scheme.primaryContainer.withValues(alpha: 0.55),
                     borderRadius: BorderRadius.circular(999),
@@ -258,24 +231,30 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 4),
                       IconButton(
                         tooltip: 'Salin short link',
-                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
                         onPressed: () => _copyShortLink(card),
                         icon: Icon(
                           Icons.copy_rounded,
-                          size: 16,
+                          size: 18,
                           color: scheme.primary,
                         ),
                       ),
                       IconButton(
                         tooltip: 'Buka short link',
-                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
                         onPressed: () => _openShortLink(card),
                         icon: Icon(
                           Icons.open_in_new_rounded,
-                          size: 16,
+                          size: 18,
                           color: scheme.primary,
                         ),
                       ),

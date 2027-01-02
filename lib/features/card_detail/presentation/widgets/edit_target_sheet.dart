@@ -1,7 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import '../../../../core/errors/app_error.dart';
+import '../../../../core/state/async_command.dart';
 import '../../../../core/utils/maps_url_parser.dart';
 import '../../../../core/widgets/app_snackbar.dart';
 import '../../../../core/widgets/error_banner.dart';
@@ -29,11 +31,10 @@ class _EditTargetSheetState extends State<EditTargetSheet> {
   _EditTargetMode _mode = _EditTargetMode.mapsLink;
   final TextEditingController _mapsController = TextEditingController();
   late final TextEditingController _directUrlController;
+  final AsyncCommand _convertCommand = AsyncCommand();
+  final AsyncCommand _saveCommand = AsyncCommand();
 
   PlaceConversionResult? _convertedPlace;
-  bool _isConverting = false;
-  bool _isSaving = false;
-  AppException? _error;
 
   @override
   void initState() {
@@ -43,9 +44,18 @@ class _EditTargetSheetState extends State<EditTargetSheet> {
 
   @override
   void dispose() {
+    _convertCommand.dispose();
+    _saveCommand.dispose();
     _mapsController.dispose();
     _directUrlController.dispose();
     super.dispose();
+  }
+
+  AppException? get _activeError => _saveCommand.error ?? _convertCommand.error;
+
+  void _clearErrors() {
+    _convertCommand.clearError();
+    _saveCommand.clearError();
   }
 
   Future<void> _pasteInto(TextEditingController controller) async {
@@ -58,10 +68,10 @@ class _EditTargetSheetState extends State<EditTargetSheet> {
         return;
       }
       controller.text = text;
-      setState(() {
-        _error = null;
-        if (controller == _mapsController) _convertedPlace = null;
-      });
+      _clearErrors();
+      if (controller == _mapsController) {
+        setState(() => _convertedPlace = null);
+      }
       AppSnackbar.info(context, 'Link ditempel dari clipboard.');
     } catch (_) {
       if (!mounted) return;
@@ -71,60 +81,54 @@ class _EditTargetSheetState extends State<EditTargetSheet> {
 
   Future<void> _convertMapsUrl() async {
     FocusScope.of(context).unfocus();
+    _saveCommand.clearError();
+
     final raw = _mapsController.text.trim();
     if (raw.isEmpty) {
-      setState(() {
-        _error = const AppException(
+      _convertCommand.setError(
+        const AppException(
           type: AppErrorType.invalidMapsUrl,
           title: 'Link Google Maps kosong',
           message: 'Tempel link Google Maps bisnis baru terlebih dahulu.',
-        );
-      });
+        ),
+      );
       AppSnackbar.error(context, 'Link Google Maps masih kosong.');
       return;
     }
 
-    setState(() {
-      _isConverting = true;
-      _error = null;
-      _convertedPlace = null;
-    });
+    setState(() => _convertedPlace = null);
 
-    try {
-      final place = await widget.cardsController.convertMapsLink(raw);
-      if (!mounted) return;
-      setState(() {
-        _isConverting = false;
-        _convertedPlace = place;
-      });
+    final place = await _convertCommand.run(
+      () => widget.cardsController.convertMapsLink(raw),
+      fallbackError: const AppException(
+        type: AppErrorType.unknown,
+        title: 'Konversi gagal',
+        message: 'Tidak dapat mengonversi link Google Maps saat ini.',
+      ),
+    );
+
+    if (!mounted) return;
+    if (place != null) {
+      setState(() => _convertedPlace = place);
       AppSnackbar.success(
         context,
         'Link ulasan baru siap. Verifikasi lalu simpan target.',
       );
-    } on AppException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _isConverting = false;
-        _error = e;
-      });
-      AppSnackbar.error(context, e.title);
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _isConverting = false;
-        _error = const AppException(
-          type: AppErrorType.unknown,
-          title: 'Konversi gagal',
-          message: 'Tidak dapat mengonversi link Google Maps saat ini.',
-        );
-      });
-      AppSnackbar.error(context, 'Konversi link Google Maps gagal.');
+      return;
+    }
+
+    final error = _convertCommand.error;
+    if (error != null) {
+      AppSnackbar.error(context, error.title);
     }
   }
 
   Future<void> _openPreviewUrl(String url) async {
-    final uri = Uri.tryParse(url);
-    if (uri == null) return;
+    final uri = MapsUrlParser.parseSafeExternalUri(url);
+    if (uri == null) {
+      AppSnackbar.error(context, 'Link ulasan tidak valid.');
+      return;
+    }
     try {
       final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (!mounted) return;
@@ -141,20 +145,21 @@ class _EditTargetSheetState extends State<EditTargetSheet> {
 
   Future<void> _saveTarget() async {
     FocusScope.of(context).unfocus();
+    _convertCommand.clearError();
 
     late final String targetUrl;
     String? nextPlaceId;
 
     if (_mode == _EditTargetMode.mapsLink) {
       if (_convertedPlace == null) {
-        setState(() {
-          _error = const AppException(
+        _saveCommand.setError(
+          const AppException(
             type: AppErrorType.invalidMapsUrl,
             title: 'Konversi link terlebih dahulu',
             message:
                 'Ketuk "Konversi Link Maps" agar link ulasan baru terbentuk sebelum disimpan.',
-          );
-        });
+          ),
+        );
         AppSnackbar.error(context, 'Konversi link Maps terlebih dahulu.');
         return;
       }
@@ -163,13 +168,13 @@ class _EditTargetSheetState extends State<EditTargetSheet> {
     } else {
       final raw = MapsUrlParser.extractUrl(_directUrlController.text);
       if (!MapsUrlParser.isValidHttpUrl(raw)) {
-        setState(() {
-          _error = const AppException(
+        _saveCommand.setError(
+          const AppException(
             type: AppErrorType.invalidMapsUrl,
             title: 'URL target tidak valid',
             message: 'Masukkan URL tujuan lengkap yang diawali https://.',
-          );
-        });
+          ),
+        );
         AppSnackbar.error(context, 'Masukkan URL target yang valid.');
         return;
       }
@@ -177,37 +182,28 @@ class _EditTargetSheetState extends State<EditTargetSheet> {
       nextPlaceId = MapsUrlParser.extractPlaceIdFromReviewUrl(raw);
     }
 
-    setState(() {
-      _isSaving = true;
-      _error = null;
-    });
-
-    try {
-      final updated = await widget.cardsController.updateCardTarget(
+    final updated = await _saveCommand.run(
+      () => widget.cardsController.updateCardTarget(
         card: widget.card,
         newReviewUrl: targetUrl,
         newPlaceId: nextPlaceId,
-      );
-      if (!mounted) return;
+      ),
+      fallbackError: const AppException(
+        type: AppErrorType.unknown,
+        title: 'Gagal memperbarui target link',
+        message: 'Terjadi kesalahan saat menyimpan perubahan ke Kutt.',
+      ),
+    );
+
+    if (!mounted) return;
+    if (updated != null) {
       Navigator.of(context).pop(updated);
-    } on AppException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _isSaving = false;
-        _error = e;
-      });
-      AppSnackbar.error(context, e.title);
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _isSaving = false;
-        _error = const AppException(
-          type: AppErrorType.unknown,
-          title: 'Gagal memperbarui target link',
-          message: 'Terjadi kesalahan saat menyimpan perubahan ke Kutt.',
-        );
-      });
-      AppSnackbar.error(context, 'Gagal memperbarui target link.');
+      return;
+    }
+
+    final error = _saveCommand.error;
+    if (error != null) {
+      AppSnackbar.error(context, error.title);
     }
   }
 
@@ -221,10 +217,13 @@ class _EditTargetSheetState extends State<EditTargetSheet> {
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 8, 20, 20 + bottomInset),
       child: ListenableBuilder(
-        listenable: guard,
+        listenable: Listenable.merge([guard, _convertCommand, _saveCommand]),
         builder: (context, _) {
           final remaining = guard.remainingSeconds;
           final isCoolingDown = remaining > 0;
+          final isConverting = _convertCommand.isRunning;
+          final isSaving = _saveCommand.isRunning;
+          final error = _activeError;
 
           return SingleChildScrollView(
             child: Column(
@@ -261,13 +260,11 @@ class _EditTargetSheetState extends State<EditTargetSheet> {
                       ),
                     ],
                     selected: {_mode},
-                    onSelectionChanged: (_isConverting || _isSaving)
+                    onSelectionChanged: (isConverting || isSaving)
                         ? null
                         : (selection) {
-                            setState(() {
-                              _mode = selection.first;
-                              _error = null;
-                            });
+                            _clearErrors();
+                            setState(() => _mode = selection.first);
                           },
                   ),
                 ),
@@ -276,17 +273,19 @@ class _EditTargetSheetState extends State<EditTargetSheet> {
                   TextField(
                     key: const ValueKey('edit_maps_url_input'),
                     controller: _mapsController,
-                    enabled: !_isConverting && !_isSaving,
+                    enabled: !isConverting && !isSaving,
                     keyboardType: TextInputType.url,
-                    onChanged: (_) => setState(() {
-                      _error = null;
-                      _convertedPlace = null;
-                    }),
+                    onChanged: (_) {
+                      _clearErrors();
+                      if (_convertedPlace != null) {
+                        setState(() => _convertedPlace = null);
+                      }
+                    },
                     decoration: InputDecoration(
                       labelText: 'Link Google Maps baru',
                       hintText: 'https://maps.app.goo.gl/...',
                       suffixIcon: TextButton(
-                        onPressed: (_isConverting || _isSaving)
+                        onPressed: (isConverting || isSaving)
                             ? null
                             : () => _pasteInto(_mapsController),
                         child: const Text('Tempel'),
@@ -296,10 +295,10 @@ class _EditTargetSheetState extends State<EditTargetSheet> {
                   const SizedBox(height: 10),
                   OutlinedButton.icon(
                     key: const ValueKey('edit_convert_maps_button'),
-                    onPressed: (_isConverting || _isSaving || isCoolingDown)
+                    onPressed: (isConverting || isSaving || isCoolingDown)
                         ? null
                         : _convertMapsUrl,
-                    icon: _isConverting
+                    icon: isConverting
                         ? const SizedBox(
                             width: 16,
                             height: 16,
@@ -309,9 +308,9 @@ class _EditTargetSheetState extends State<EditTargetSheet> {
                     label: Text(
                       isCoolingDown
                           ? 'Tunggu $remaining detik...'
-                          : (_isConverting
-                              ? 'Mengonversi...'
-                              : 'Konversi Link Maps'),
+                          : (isConverting
+                                ? 'Mengonversi...'
+                                : 'Konversi Link Maps'),
                     ),
                   ),
                   if (_convertedPlace != null) ...[
@@ -350,7 +349,10 @@ class _EditTargetSheetState extends State<EditTargetSheet> {
                             TextButton.icon(
                               onPressed: () =>
                                   _openPreviewUrl(_convertedPlace!.reviewUrl),
-                              icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                              icon: const Icon(
+                                Icons.open_in_new_rounded,
+                                size: 16,
+                              ),
                               label: const Text('Verifikasi Link Ulasan'),
                             ),
                           ],
@@ -362,16 +364,16 @@ class _EditTargetSheetState extends State<EditTargetSheet> {
                   TextField(
                     key: const ValueKey('edit_direct_url_input'),
                     controller: _directUrlController,
-                    enabled: !_isSaving,
+                    enabled: !isSaving,
                     keyboardType: TextInputType.url,
                     maxLines: 2,
-                    onChanged: (_) => setState(() => _error = null),
+                    onChanged: (_) => _clearErrors(),
                     decoration: InputDecoration(
                       labelText: 'URL ulasan Google langsung',
                       hintText:
                           'https://search.google.com/local/writereview?placeid=...',
                       suffixIcon: TextButton(
-                        onPressed: _isSaving
+                        onPressed: isSaving
                             ? null
                             : () => _pasteInto(_directUrlController),
                         child: const Text('Tempel'),
@@ -379,24 +381,26 @@ class _EditTargetSheetState extends State<EditTargetSheet> {
                     ),
                   ),
                 ],
-                if (_error != null) ...[
+                if (error != null) ...[
                   const SizedBox(height: 14),
                   ErrorBanner(
-                    error: _error!,
-                    cooldownSeconds:
-                        _error!.type == AppErrorType.rateLimited ? remaining : 0,
+                    error: error,
+                    cooldownSeconds: error.type == AppErrorType.rateLimited
+                        ? remaining
+                        : 0,
                   ),
                 ],
                 const SizedBox(height: 18),
                 FilledButton(
                   key: const ValueKey('save_target_button'),
-                  onPressed: (_isSaving ||
-                          _isConverting ||
+                  onPressed:
+                      (isSaving ||
+                          isConverting ||
                           (_mode == _EditTargetMode.mapsLink &&
                               _convertedPlace == null))
                       ? null
                       : _saveTarget,
-                  child: _isSaving
+                  child: isSaving
                       ? Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
