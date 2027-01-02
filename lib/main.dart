@@ -5,6 +5,7 @@ import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
 import 'core/widgets/app_snackbar.dart';
 import 'core/widgets/circular_wavy_progress_indicator.dart';
+import 'core/widgets/error_banner.dart';
 import 'data/models/review_card.dart';
 import 'features/add_business/presentation/add_business_screen.dart';
 import 'features/auth/presentation/auth_screen.dart';
@@ -245,6 +246,49 @@ class _AuthRootGateState extends State<_AuthRootGate> {
                       ),
                     ),
                   ],
+                ),
+              ),
+            );
+          case AuthStatus.sessionError:
+            return Scaffold(
+              body: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 380),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ErrorBanner(
+                          error:
+                              widget.authController.restoreError ??
+                              const AppException(
+                                type: AppErrorType.backendUnavailable,
+                                title: 'Gagal memeriksa sesi',
+                                message:
+                                    'Tidak dapat terhubung ke server autentikasi.',
+                                recoveryHint:
+                                    'Periksa koneksi internet Anda lalu coba lagi.',
+                              ),
+                          onRetry: widget.authController.retryRestoreSession,
+                        ),
+                        const SizedBox(height: 16),
+                        FilledButton.icon(
+                          key: const ValueKey('retry_session_button'),
+                          onPressed: widget.authController.retryRestoreSession,
+                          icon: const Icon(Icons.refresh_rounded),
+                          label: const Text('Coba Lagi'),
+                        ),
+                        const SizedBox(height: 10),
+                        OutlinedButton(
+                          key: const ValueKey('session_error_sign_out_button'),
+                          onPressed: _handleSignOut,
+                          child: const Text('Keluar / Ganti Akun'),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             );

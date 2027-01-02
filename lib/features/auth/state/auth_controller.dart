@@ -1,28 +1,27 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../../../core/errors/app_error.dart';
 import '../../../data/models/auth_user.dart';
-import '../../../data/services/auth_api_client.dart';
-import '../../../data/services/auth_token_storage.dart';
+import '../../../data/repositories/auth_repository.dart';
 
-enum AuthStatus { checking, authenticated, unauthenticated }
+enum AuthStatus { checking, authenticated, unauthenticated, sessionError }
 
 class AuthController extends ChangeNotifier {
-  AuthController({
-    AuthApiClient? authClient,
-    AuthTokenStorage? tokenStorage,
-  })  : _authClient = authClient ?? AuthApiClient(),
-        _tokenStorage = tokenStorage ?? AuthTokenStorage();
+  AuthController({AuthRepository? repository})
+    : _repository = repository ?? RemoteAuthRepository();
 
-  final AuthApiClient _authClient;
-  final AuthTokenStorage _tokenStorage;
+  final AuthRepository _repository;
 
   AuthStatus _status = AuthStatus.checking;
   AuthUser? _currentUser;
   String? _token;
+  AppException? _restoreError;
 
   AuthStatus get status => _status;
   AuthUser? get currentUser => _currentUser;
   String? get token => _token;
+  AppException? get restoreError => _restoreError;
+
   bool get isAuthenticated =>
       _status == AuthStatus.authenticated &&
       _currentUser != null &&
@@ -30,9 +29,10 @@ class AuthController extends ChangeNotifier {
 
   Future<void> restoreSession() async {
     _status = AuthStatus.checking;
+    _restoreError = null;
     notifyListeners();
 
-    final savedToken = await _tokenStorage.readToken();
+    final savedToken = await _repository.readSavedToken();
     if (savedToken == null) {
       _currentUser = null;
       _token = null;
@@ -42,9 +42,9 @@ class AuthController extends ChangeNotifier {
     }
 
     try {
-      final user = await _authClient.getSession(savedToken);
+      final user = await _repository.getSessionUser(savedToken);
       if (user == null) {
-        await _tokenStorage.clearToken();
+        await _repository.clearSavedToken();
         _currentUser = null;
         _token = null;
         _status = AuthStatus.unauthenticated;
@@ -53,27 +53,42 @@ class AuthController extends ChangeNotifier {
         _token = savedToken;
         _status = AuthStatus.authenticated;
       }
-    } on AppException {
-      // Backend unreachable or session check failed: require clean sign-in.
-      _currentUser = null;
-      _token = null;
-      _status = AuthStatus.unauthenticated;
+    } on AppException catch (e) {
+      if (e.type == AppErrorType.authUnauthorized) {
+        await _repository.clearSavedToken();
+        _currentUser = null;
+        _token = null;
+        _status = AuthStatus.unauthenticated;
+      } else {
+        _currentUser = null;
+        _token = null;
+        _restoreError = e;
+        _status = AuthStatus.sessionError;
+      }
     } catch (_) {
       _currentUser = null;
       _token = null;
-      _status = AuthStatus.unauthenticated;
+      _restoreError = const AppException(
+        type: AppErrorType.backendUnavailable,
+        title: 'Gagal memeriksa sesi',
+        message: 'Tidak dapat menghubungi server untuk memverifikasi akun Anda.',
+        recoveryHint: 'Periksa koneksi internet Anda lalu coba lagi.',
+      );
+      _status = AuthStatus.sessionError;
     }
     notifyListeners();
   }
+
+  Future<void> retryRestoreSession() => restoreSession();
 
   Future<AuthUser> signIn({
     required String email,
     required String password,
   }) async {
-    final session = await _authClient.signIn(email: email, password: password);
-    await _tokenStorage.writeToken(session.token);
+    final session = await _repository.signIn(email: email, password: password);
     _token = session.token;
     _currentUser = session.user;
+    _restoreError = null;
     _status = AuthStatus.authenticated;
     notifyListeners();
     return session.user;
@@ -84,14 +99,14 @@ class AuthController extends ChangeNotifier {
     required String email,
     required String password,
   }) async {
-    final session = await _authClient.signUp(
+    final session = await _repository.signUp(
       name: name,
       email: email,
       password: password,
     );
-    await _tokenStorage.writeToken(session.token);
     _token = session.token;
     _currentUser = session.user;
+    _restoreError = null;
     _status = AuthStatus.authenticated;
     notifyListeners();
     return session.user;
@@ -101,26 +116,25 @@ class AuthController extends ChangeNotifier {
     final existingToken = _token;
     _currentUser = null;
     _token = null;
+    _restoreError = null;
     _status = AuthStatus.unauthenticated;
     notifyListeners();
 
-    await _tokenStorage.clearToken();
-    if (existingToken != null) {
-      await _authClient.signOut(existingToken);
-    }
+    await _repository.signOut(existingToken);
   }
 
   Future<void> handleUnauthorized() async {
-    await _tokenStorage.clearToken();
+    await _repository.clearSavedToken();
     _currentUser = null;
     _token = null;
+    _restoreError = null;
     _status = AuthStatus.unauthenticated;
     notifyListeners();
   }
 
   @override
   void dispose() {
-    _authClient.dispose();
+    _repository.dispose();
     super.dispose();
   }
 }

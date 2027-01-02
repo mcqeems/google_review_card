@@ -1,15 +1,15 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../../../core/errors/app_error.dart';
 import '../../../core/utils/rate_limit_guard.dart';
 import '../../../data/models/card_stats.dart';
 import '../../../data/models/place_conversion_result.dart';
 import '../../../data/models/review_card.dart';
-import '../../../data/services/backend_links_api_client.dart';
-import '../../../data/services/kutt_api_client.dart';
-import '../../../data/services/productmate_api_client.dart';
+import '../../../data/repositories/cards_repository.dart';
 
 enum HydrationPhase { idle, fetchingList, hydratingKutt }
 
+@immutable
 class HydrationProgress {
   const HydrationProgress({
     required this.phase,
@@ -20,29 +20,27 @@ class HydrationProgress {
     this.error,
   });
 
-  const HydrationProgress.idle({
-    this.skippedMissingCount = 0,
-    this.error,
-  })  : phase = HydrationPhase.idle,
-        currentStep = 0,
-        totalSteps = 0,
-        currentBusinessName = null;
+  const HydrationProgress.idle({this.skippedMissingCount = 0, this.error})
+    : phase = HydrationPhase.idle,
+      currentStep = 0,
+      totalSteps = 0,
+      currentBusinessName = null;
 
   const HydrationProgress.fetchingList()
-      : phase = HydrationPhase.fetchingList,
-        currentStep = 0,
-        totalSteps = 0,
-        currentBusinessName = null,
-        skippedMissingCount = 0,
-        error = null;
+    : phase = HydrationPhase.fetchingList,
+      currentStep = 0,
+      totalSteps = 0,
+      currentBusinessName = null,
+      skippedMissingCount = 0,
+      error = null;
 
   const HydrationProgress.hydrating({
     required this.currentStep,
     required this.totalSteps,
     this.currentBusinessName,
-  })  : phase = HydrationPhase.hydratingKutt,
-        skippedMissingCount = 0,
-        error = null;
+  }) : phase = HydrationPhase.hydratingKutt,
+       skippedMissingCount = 0,
+       error = null;
 
   final HydrationPhase phase;
   final int currentStep;
@@ -65,23 +63,17 @@ class CardsController extends ChangeNotifier {
   CardsController({
     required this.tokenProvider,
     this.onUnauthorized,
-    BackendLinksApiClient? backendLinksClient,
-    ProductmateApiClient? productmateClient,
-    KuttApiClient? kuttClient,
+    CardsRepository? repository,
     RateLimitGuard? rateLimitGuard,
-  })  : _backendLinks = backendLinksClient ?? BackendLinksApiClient(),
-        _productmate = productmateClient ?? ProductmateApiClient(),
-        _kutt = kuttClient ?? KuttApiClient(),
-        rateLimitGuard = rateLimitGuard ?? RateLimitGuard();
+  }) : _repository = repository ?? RemoteCardsRepository(),
+       rateLimitGuard = rateLimitGuard ?? RateLimitGuard();
 
   final String? Function() tokenProvider;
   final Future<void> Function()? onUnauthorized;
-  final BackendLinksApiClient _backendLinks;
-  final ProductmateApiClient _productmate;
-  final KuttApiClient _kutt;
+  final CardsRepository _repository;
   final RateLimitGuard rateLimitGuard;
 
-  List<ReviewCard> _cards = [];
+  List<ReviewCard> _cards = const [];
   bool _isLoaded = false;
   HydrationProgress _hydration = const HydrationProgress.idle();
   int _loadGeneration = 0;
@@ -116,8 +108,15 @@ class CardsController extends ChangeNotifier {
     }
   }
 
+  void _replaceCard(ReviewCard updated) {
+    _cards = _cards
+        .map((item) => item.kuttId == updated.kuttId ? updated : item)
+        .toList();
+    notifyListeners();
+  }
+
   /// Fetches the authenticated user's link records from PostgreSQL, then
-  /// iterates synchronously (1..N) over Kutt's per-ID endpoint so the Material 3
+  /// iterates sequentially (1..N) over Kutt's per-ID endpoint so the Material 3
   /// Circular Wavy Progress Indicator updates at each exact iteration.
   Future<int> loadCards() async {
     final generation = ++_loadGeneration;
@@ -126,11 +125,11 @@ class CardsController extends ChangeNotifier {
 
     try {
       final token = _requireToken();
-      final dbLinks = await _backendLinks.listLinks(token);
+      final dbLinks = await _repository.listUserLinks(token);
       if (generation != _loadGeneration) return 0;
 
       if (dbLinks.isEmpty) {
-        _cards = [];
+        _cards = const [];
         _isLoaded = true;
         _hydration = const HydrationProgress.idle();
         notifyListeners();
@@ -150,33 +149,14 @@ class CardsController extends ChangeNotifier {
         );
         notifyListeners();
 
-        try {
-          final kuttLink = await _kutt.fetchLinkById(row.kuttLinkId);
-          hydrated.add(
-            ReviewCard(
-              kuttId: row.kuttLinkId,
-              businessName: row.businessName.isNotEmpty
-                  ? row.businessName
-                  : (kuttLink.description?.trim().isNotEmpty == true
-                      ? kuttLink.description!.trim()
-                      : 'Tanpa Nama'),
-              address: row.businessAddress,
-              placeId: row.placeId,
-              reviewUrl: kuttLink.target,
-              shortLink: kuttLink.link,
-              shortAddress: kuttLink.address,
-              visitCount: kuttLink.visitCount,
-              createdAt: row.createdAt,
-              updatedAt: kuttLink.updatedAt,
-            ),
-          );
-        } on AppException catch (e) {
-          if (e.type == AppErrorType.linkNotFound) {
-            skippedMissing++;
-            continue;
-          }
-          rethrow;
+        final card = await _repository.hydrateLink(row);
+        if (generation != _loadGeneration) return 0;
+
+        if (card == null) {
+          skippedMissing++;
+          continue;
         }
+        hydrated.add(card);
       }
 
       if (generation != _loadGeneration) return 0;
@@ -222,7 +202,7 @@ class CardsController extends ChangeNotifier {
     }
 
     try {
-      return await _productmate.convertMapsLink(rawInput);
+      return await _repository.convertMapsLink(rawInput);
     } on AppException catch (e) {
       if (e.type == AppErrorType.rateLimited) {
         rateLimitGuard.triggerCooldown(e.retryAfterSeconds ?? 60);
@@ -238,55 +218,20 @@ class CardsController extends ChangeNotifier {
     String? customSlug,
   }) async {
     final token = _requireToken();
-    final cleanName = businessName.trim();
-    final cleanAddress = address.trim();
-    final cleanSlug = customSlug?.trim();
-
-    final created = await _kutt.createLink(
-      target: place.reviewUrl,
-      customUrl: (cleanSlug == null || cleanSlug.isEmpty) ? null : cleanSlug,
-      description: cleanName,
-    );
-
     try {
-      final savedRow = await _backendLinks.createLink(
+      final card = await _repository.createCard(
         token: token,
-        kuttLinkId: created.id,
-        businessName: cleanName,
-        businessAddress: cleanAddress,
-        placeId: place.placeId,
+        place: place,
+        businessName: businessName,
+        address: address,
+        customSlug: customSlug,
       );
-
-      final card = ReviewCard(
-        kuttId: created.id,
-        businessName: savedRow.businessName.isNotEmpty
-            ? savedRow.businessName
-            : cleanName,
-        address: savedRow.businessAddress,
-        placeId: savedRow.placeId.isNotEmpty ? savedRow.placeId : place.placeId,
-        reviewUrl: created.target.isNotEmpty ? created.target : place.reviewUrl,
-        shortLink: created.link,
-        shortAddress: created.address,
-        visitCount: created.visitCount,
-        createdAt: savedRow.createdAt,
-        updatedAt: created.updatedAt,
-      );
-
       _cards = [card, ..._cards.where((c) => c.kuttId != card.kuttId)];
       _isLoaded = true;
       notifyListeners();
       return card;
     } on AppException catch (e) {
-      // Best-effort rollback of the Kutt link so Kutt and Postgres stay in sync.
-      try {
-        await _kutt.deleteLink(created.id);
-      } catch (_) {}
       await _handleAuthIfNeeded(e);
-      rethrow;
-    } catch (_) {
-      try {
-        await _kutt.deleteLink(created.id);
-      } catch (_) {}
       rethrow;
     }
   }
@@ -297,74 +242,34 @@ class CardsController extends ChangeNotifier {
     String? newPlaceId,
   }) async {
     final token = _requireToken();
-    final updated = await _kutt.updateLinkTarget(
-      id: card.kuttId,
-      target: newReviewUrl.trim(),
-      address: card.shortAddress,
-      description: card.businessName,
-    );
-
-    if (newPlaceId != null && newPlaceId.isNotEmpty) {
-      try {
-        await _backendLinks.updateLink(
-          token: token,
-          kuttLinkId: card.kuttId,
-          placeId: newPlaceId,
-        );
-      } on AppException catch (e) {
-        await _handleAuthIfNeeded(e);
-        rethrow;
-      }
+    try {
+      final nextCard = await _repository.updateCardTarget(
+        token: token,
+        card: card,
+        newReviewUrl: newReviewUrl,
+        newPlaceId: newPlaceId,
+        onKuttUpdated: _replaceCard,
+      );
+      return nextCard;
+    } on AppException catch (e) {
+      await _handleAuthIfNeeded(e);
+      rethrow;
     }
-
-    final nextCard = card.copyWith(
-      reviewUrl:
-          updated.target.isNotEmpty ? updated.target : newReviewUrl.trim(),
-      placeId: (newPlaceId != null && newPlaceId.isNotEmpty)
-          ? newPlaceId
-          : card.placeId,
-      shortLink: updated.link.isNotEmpty ? updated.link : card.shortLink,
-      shortAddress:
-          updated.address.isNotEmpty ? updated.address : card.shortAddress,
-      visitCount: updated.visitCount,
-      updatedAt: updated.updatedAt,
-    );
-
-    _cards = _cards
-        .map((item) => item.kuttId == card.kuttId ? nextCard : item)
-        .toList();
-    notifyListeners();
-    return nextCard;
   }
 
   Future<CardStats> refreshCardStats(ReviewCard card) async {
-    final stats = await _kutt.fetchStats(card.kuttId);
+    final stats = await _repository.fetchCardStats(card.kuttId);
 
-    final nextCard = card.copyWith(
-      visitCount: stats.totalVisits,
-      updatedAt: stats.updatedAt,
+    _replaceCard(
+      card.copyWith(visitCount: stats.totalVisits, updatedAt: stats.updatedAt),
     );
-
-    _cards = _cards
-        .map((item) => item.kuttId == card.kuttId ? nextCard : item)
-        .toList();
-    notifyListeners();
     return stats;
   }
 
   Future<void> deleteCard(ReviewCard card) async {
     final token = _requireToken();
-
     try {
-      await _kutt.deleteLink(card.kuttId);
-    } on AppException catch (e) {
-      if (e.type != AppErrorType.linkNotFound) {
-        rethrow;
-      }
-    }
-
-    try {
-      await _backendLinks.deleteLink(token: token, kuttLinkId: card.kuttId);
+      await _repository.deleteCard(token: token, kuttId: card.kuttId);
     } on AppException catch (e) {
       await _handleAuthIfNeeded(e);
       rethrow;
@@ -376,7 +281,7 @@ class CardsController extends ChangeNotifier {
 
   void clear() {
     _loadGeneration++;
-    _cards = [];
+    _cards = const [];
     _isLoaded = false;
     _hydration = const HydrationProgress.idle();
     notifyListeners();
@@ -385,9 +290,7 @@ class CardsController extends ChangeNotifier {
   @override
   void dispose() {
     rateLimitGuard.dispose();
-    _backendLinks.dispose();
-    _productmate.dispose();
-    _kutt.dispose();
+    _repository.dispose();
     super.dispose();
   }
 }
