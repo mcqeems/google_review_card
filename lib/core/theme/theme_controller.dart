@@ -3,7 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class ThemeController extends ChangeNotifier {
   ThemeController({SharedPreferencesAsync? preferences})
-      : _prefs = preferences ?? SharedPreferencesAsync();
+    : _prefs = preferences ?? SharedPreferencesAsync();
 
   static const String _storageKey = 'app_theme_mode_v1';
 
@@ -26,18 +26,18 @@ class ThemeController extends ChangeNotifier {
     }
   }
 
-  bool isCurrentlyDark(BuildContext context) {
+  bool isCurrentlyDark(Brightness platformBrightness) {
     return switch (_themeMode) {
       ThemeMode.dark => true,
       ThemeMode.light => false,
-      ThemeMode.system =>
-        MediaQuery.platformBrightnessOf(context) == Brightness.dark,
+      ThemeMode.system => platformBrightness == Brightness.dark,
     };
   }
 
-  Future<ThemeMode> toggle(BuildContext context) async {
-    final nextMode =
-        isCurrentlyDark(context) ? ThemeMode.light : ThemeMode.dark;
+  Future<ThemeMode> toggle({required Brightness platformBrightness}) async {
+    final nextMode = isCurrentlyDark(platformBrightness)
+        ? ThemeMode.light
+        : ThemeMode.dark;
     _themeMode = nextMode;
     notifyListeners();
     try {

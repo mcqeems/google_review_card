@@ -99,7 +99,8 @@ class _AuthScreenState extends State<AuthScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final isDark = widget.themeController.isCurrentlyDark(context);
+    final platformBrightness = MediaQuery.platformBrightnessOf(context);
+    final isDark = widget.themeController.isCurrentlyDark(platformBrightness);
     final isRegister = _mode == _AuthMode.register;
 
     return Scaffold(
@@ -108,7 +109,9 @@ class _AuthScreenState extends State<AuthScreen> {
           IconButton(
             tooltip: isDark ? 'Ganti ke tema terang' : 'Ganti ke tema gelap',
             onPressed: () async {
-              final next = await widget.themeController.toggle(context);
+              final next = await widget.themeController.toggle(
+                platformBrightness: platformBrightness,
+              );
               if (!context.mounted) return;
               AppSnackbar.info(
                 context,

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_semantic_colors.dart';
+
 enum AppSnackbarTone { success, error, info }
 
 /// Unified floating Material 3 snackbar/toast feedback for every user action.
@@ -26,31 +28,32 @@ final class AppSnackbar {
 
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
+    final semantics = AppSemanticColors.of(context);
 
     final (Color background, Color foreground, IconData icon) = switch (tone) {
       AppSnackbarTone.success => (
-          isDark ? const Color(0xFF1B3B2B) : const Color(0xFFE6F4EA),
-          isDark ? const Color(0xFF81C995) : const Color(0xFF137333),
-          Icons.check_circle_outline_rounded,
-        ),
+        semantics.successContainer,
+        semantics.onSuccessContainer,
+        Icons.check_circle_outline_rounded,
+      ),
       AppSnackbarTone.error => (
-          scheme.errorContainer,
-          scheme.onErrorContainer,
-          Icons.error_outline_rounded,
-        ),
+        scheme.errorContainer,
+        scheme.onErrorContainer,
+        Icons.error_outline_rounded,
+      ),
       AppSnackbarTone.info => (
-          scheme.secondaryContainer,
-          scheme.onSecondaryContainer,
-          Icons.info_outline_rounded,
-        ),
+        scheme.secondaryContainer,
+        scheme.onSecondaryContainer,
+        Icons.info_outline_rounded,
+      ),
     };
 
     messenger
       ..clearSnackBars()
       ..showSnackBar(
         SnackBar(
-          duration: duration ??
+          duration:
+              duration ??
               (tone == AppSnackbarTone.error
                   ? const Duration(seconds: 4)
                   : const Duration(seconds: 3)),

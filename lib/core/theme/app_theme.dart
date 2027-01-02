@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'app_semantic_colors.dart';
+
 final class AppTheme {
   const AppTheme._();
 
@@ -19,6 +21,9 @@ final class AppTheme {
     return ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
+      extensions: <ThemeExtension<dynamic>>[
+        isDark ? AppSemanticColors.dark : AppSemanticColors.light,
+      ],
       scaffoldBackgroundColor: colorScheme.surface,
       appBarTheme: AppBarTheme(
         backgroundColor: colorScheme.surface,

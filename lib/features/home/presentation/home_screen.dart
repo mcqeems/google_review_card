@@ -122,7 +122,8 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final isDark = themeController.isCurrentlyDark(context);
+    final platformBrightness = MediaQuery.platformBrightnessOf(context);
+    final isDark = themeController.isCurrentlyDark(platformBrightness);
 
     return ListenableBuilder(
       listenable: cardsController,
@@ -162,7 +163,9 @@ class HomeScreen extends StatelessWidget {
                     ? 'Ganti ke tema terang'
                     : 'Ganti ke tema gelap',
                 onPressed: () async {
-                  final nextMode = await themeController.toggle(context);
+                  final nextMode = await themeController.toggle(
+                    platformBrightness: platformBrightness,
+                  );
                   if (!context.mounted) return;
                   AppSnackbar.info(
                     context,
