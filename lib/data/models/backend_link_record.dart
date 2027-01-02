@@ -1,3 +1,6 @@
+import 'package:flutter/foundation.dart';
+
+@immutable
 class BackendLinkRecord {
   const BackendLinkRecord({
     required this.id,
@@ -27,10 +30,37 @@ class BackendLinkRecord {
       placeId: (json['placeId'] as String?)?.trim() ?? '',
       createdAt:
           DateTime.tryParse(json['createdAt'] as String? ?? '')?.toLocal() ??
-              now,
+          now,
       updatedAt:
           DateTime.tryParse(json['updatedAt'] as String? ?? '')?.toLocal() ??
-              now,
+          now,
     );
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BackendLinkRecord &&
+          id == other.id &&
+          kuttLinkId == other.kuttLinkId &&
+          businessName == other.businessName &&
+          businessAddress == other.businessAddress &&
+          placeId == other.placeId &&
+          createdAt == other.createdAt &&
+          updatedAt == other.updatedAt;
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    kuttLinkId,
+    businessName,
+    businessAddress,
+    placeId,
+    createdAt,
+    updatedAt,
+  );
+
+  @override
+  String toString() =>
+      'BackendLinkRecord(id: $id, kuttLinkId: $kuttLinkId, businessName: $businessName)';
 }

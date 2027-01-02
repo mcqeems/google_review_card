@@ -1,3 +1,6 @@
+import 'package:flutter/foundation.dart';
+
+@immutable
 class ReviewCard {
   const ReviewCard({
     required this.kuttId,
@@ -52,33 +55,36 @@ class ReviewCard {
     );
   }
 
-  Map<String, dynamic> toJson() => {
-        'kuttId': kuttId,
-        'businessName': businessName,
-        'address': address,
-        'placeId': placeId,
-        'reviewUrl': reviewUrl,
-        'shortLink': shortLink,
-        'shortAddress': shortAddress,
-        'visitCount': visitCount,
-        'createdAt': createdAt.toUtc().toIso8601String(),
-        'updatedAt': updatedAt.toUtc().toIso8601String(),
-      };
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ReviewCard &&
+          kuttId == other.kuttId &&
+          businessName == other.businessName &&
+          address == other.address &&
+          placeId == other.placeId &&
+          reviewUrl == other.reviewUrl &&
+          shortLink == other.shortLink &&
+          shortAddress == other.shortAddress &&
+          visitCount == other.visitCount &&
+          createdAt == other.createdAt &&
+          updatedAt == other.updatedAt;
 
-  factory ReviewCard.fromJson(Map<String, dynamic> json) {
-    return ReviewCard(
-      kuttId: json['kuttId'] as String? ?? '',
-      businessName: json['businessName'] as String? ?? 'Tanpa Nama',
-      address: json['address'] as String? ?? '',
-      placeId: json['placeId'] as String? ?? '',
-      reviewUrl: json['reviewUrl'] as String? ?? '',
-      shortLink: json['shortLink'] as String? ?? '',
-      shortAddress: json['shortAddress'] as String? ?? '',
-      visitCount: (json['visitCount'] as num?)?.toInt() ?? 0,
-      createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
-          DateTime.now(),
-      updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? '') ??
-          DateTime.now(),
-    );
-  }
+  @override
+  int get hashCode => Object.hash(
+    kuttId,
+    businessName,
+    address,
+    placeId,
+    reviewUrl,
+    shortLink,
+    shortAddress,
+    visitCount,
+    createdAt,
+    updatedAt,
+  );
+
+  @override
+  String toString() =>
+      'ReviewCard(kuttId: $kuttId, businessName: $businessName, shortLink: $shortLink)';
 }

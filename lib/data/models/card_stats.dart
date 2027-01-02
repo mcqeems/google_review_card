@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 enum StatsRange {
   day('24 Jam', '24 jam terakhir'),
   week('7 Hari', '7 hari terakhir'),
@@ -10,6 +12,7 @@ enum StatsRange {
   final String subtitle;
 }
 
+@immutable
 class StatCounter {
   const StatCounter({required this.name, required this.value});
 
@@ -17,11 +20,23 @@ class StatCounter {
   final int value;
 
   factory StatCounter.fromJson(Map<String, dynamic> json) => StatCounter(
-        name: (json['name'] ?? '-').toString(),
-        value: (json['value'] as num?)?.toInt() ?? 0,
-      );
+    name: (json['name'] ?? '-').toString(),
+    value: (json['value'] as num?)?.toInt() ?? 0,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is StatCounter && name == other.name && value == other.value;
+
+  @override
+  int get hashCode => Object.hash(name, value);
+
+  @override
+  String toString() => 'StatCounter(name: $name, value: $value)';
 }
 
+@immutable
 class StatsPeriod {
   const StatsPeriod({
     required this.views,
@@ -38,22 +53,24 @@ class StatsPeriod {
   final List<StatCounter> countries;
 
   factory StatsPeriod.empty(int bucketCount) => StatsPeriod(
-        views: List<int>.filled(bucketCount, 0),
-        total: 0,
-        browsers: const [],
-        operatingSystems: const [],
-        countries: const [],
-      );
+    views: List<int>.unmodifiable(List<int>.filled(bucketCount, 0)),
+    total: 0,
+    browsers: const [],
+    operatingSystems: const [],
+    countries: const [],
+  );
 
   factory StatsPeriod.fromJson(Map<String, dynamic>? json, int fallbackCount) {
     if (json == null) return StatsPeriod.empty(fallbackCount);
 
-    final rawViews = (json['views'] as List<dynamic>?)
+    final rawViews =
+        (json['views'] as List<dynamic>?)
             ?.map((e) => (e as num?)?.toInt() ?? 0)
             .toList() ??
         List<int>.filled(fallbackCount, 0);
 
-    final total = (json['total'] as num?)?.toInt() ??
+    final total =
+        (json['total'] as num?)?.toInt() ??
         rawViews.fold<int>(0, (sum, value) => sum + value);
 
     final statsMap = json['stats'] as Map<String, dynamic>?;
@@ -61,23 +78,47 @@ class StatsPeriod {
     List<StatCounter> parseCounters(String key) {
       final list = statsMap?[key] as List<dynamic>?;
       if (list == null) return const [];
-      return list
-          .whereType<Map<String, dynamic>>()
-          .map(StatCounter.fromJson)
-          .where((item) => item.value > 0)
-          .toList();
+      return List<StatCounter>.unmodifiable(
+        list
+            .whereType<Map<String, dynamic>>()
+            .map(StatCounter.fromJson)
+            .where((item) => item.value > 0),
+      );
     }
 
     return StatsPeriod(
-      views: rawViews,
+      views: List<int>.unmodifiable(rawViews),
       total: total,
       browsers: parseCounters('browser'),
       operatingSystems: parseCounters('os'),
       countries: parseCounters('country'),
     );
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is StatsPeriod &&
+          total == other.total &&
+          listEquals(views, other.views) &&
+          listEquals(browsers, other.browsers) &&
+          listEquals(operatingSystems, other.operatingSystems) &&
+          listEquals(countries, other.countries);
+
+  @override
+  int get hashCode => Object.hash(
+    total,
+    Object.hashAll(views),
+    Object.hashAll(browsers),
+    Object.hashAll(operatingSystems),
+    Object.hashAll(countries),
+  );
+
+  @override
+  String toString() => 'StatsPeriod(total: $total, buckets: ${views.length})';
 }
 
+@immutable
 class CardStats {
   const CardStats({
     required this.kuttId,
@@ -112,11 +153,13 @@ class CardStats {
       12,
     );
 
-    final visitCount = (json['visit_count'] as num?)?.toInt() ??
+    final visitCount =
+        (json['visit_count'] as num?)?.toInt() ??
         (json['total'] as num?)?.toInt() ??
         lastYear.total;
 
-    final updatedAt = DateTime.tryParse(
+    final updatedAt =
+        DateTime.tryParse(
           (json['updatedAt'] ?? json['updated_at'] ?? '').toString(),
         )?.toLocal() ??
         DateTime.now();
@@ -125,12 +168,35 @@ class CardStats {
       kuttId: (json['id'] as String?) ?? fallbackId,
       totalVisits: visitCount,
       updatedAt: updatedAt,
-      periods: {
+      periods: Map<StatsRange, StatsPeriod>.unmodifiable({
         StatsRange.day: lastDay,
         StatsRange.week: lastWeek,
         StatsRange.month: lastMonth,
         StatsRange.year: lastYear,
-      },
+      }),
     );
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CardStats &&
+          kuttId == other.kuttId &&
+          totalVisits == other.totalVisits &&
+          updatedAt == other.updatedAt &&
+          mapEquals(periods, other.periods);
+
+  @override
+  int get hashCode => Object.hash(
+    kuttId,
+    totalVisits,
+    updatedAt,
+    Object.hashAllUnordered(
+      periods.entries.map((entry) => Object.hash(entry.key, entry.value)),
+    ),
+  );
+
+  @override
+  String toString() =>
+      'CardStats(kuttId: $kuttId, totalVisits: $totalVisits, updatedAt: $updatedAt)';
 }
